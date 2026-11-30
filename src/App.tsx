@@ -4043,7 +4043,7 @@ export default function App() {
                     <option value="">-- Selecciona un Asesor para Autocompletar --</option>
                     {Object.entries(ASESORES_DATA).map(([key, as]) => (
                       <option key={key} value={key}>
-                        {as.nombre} - {as.correo} ({as.telefono})
+                        {as.nombre} - {as.correo}{as.telefono ? ` (${as.telefono})` : ""}
                       </option>
                     ))}
                     <option value="custom">Otro (Ingreso manual)</option>

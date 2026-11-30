@@ -214,7 +214,8 @@ export interface AsesorInfo {
 
 export const ASESORES_DATA: Record<string, AsesorInfo> = {
   david:   { nombre: "David Santander",  correo: "dsantander@upconta.com", telefono: "+593 98 069 0459" },
-  karla:   { nombre: "Karla Haro",       correo: "kharo@upconta.com",      telefono: "+593 98 934 7443" }
+  karla:   { nombre: "Karla Haro",       correo: "kharo@upconta.com",      telefono: "+593 98 934 7443" },
+  sylvia:  { nombre: "Sylvia Huerta",    correo: "shuerta@upconta.com",    telefono: "+593 99 427 1836" }
 };
 
 export interface AdicionalItem {

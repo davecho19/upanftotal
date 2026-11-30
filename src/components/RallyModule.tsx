@@ -90,6 +90,18 @@ export const SELLERS_CONFIG: SellerRallyConfig[] = [
     carIcon: "🚚",
     metaFija: 6000,
     metaFinal: 14000,
+  },
+  {
+    id: "sylvia",
+    name: "Sylvia Huerta",
+    shortName: "Sylvia",
+    avatar: "SH",
+    color: "#D97706", // Amber
+    accentColor: "#B45309",
+    bgColor: "bg-amber-50 text-amber-700 border-amber-200",
+    carIcon: "🏎️",
+    metaFija: 3000,
+    metaFinal: 10000,
   }
 ];
 
@@ -105,6 +117,7 @@ function matchSeller(advisorString: string): SellerRallyConfig | null {
   if (n.includes("salome") || n.includes("salo") || n.includes("estrella")) return SELLERS_CONFIG[2];
   if (n.includes("karla") || n.includes("haro")) return SELLERS_CONFIG[3];
   if (n.includes("david") || n.includes("santander")) return SELLERS_CONFIG[4];
+  if (n.includes("sylvia") || n.includes("huerta")) return SELLERS_CONFIG[5];
   return null;
 }
 
@@ -535,7 +548,7 @@ export function RallyModule({ companyMode = "all" }: RallyModuleProps = {}) {
                 🎯 <strong>Evelyn & Isme:</strong> Fija <span className="text-amber-300 font-bold">$2,500</span> | Final <span className="text-red-400 font-bold">$8,000</span>
               </span>
               <span className="bg-slate-800/80 border border-slate-700 text-slate-300 px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0">
-                🎯 <strong>Salo & Karla:</strong> Fija <span className="text-amber-300 font-bold">$3,000</span> | Final <span className="text-red-400 font-bold">$10,000</span>
+                🎯 <strong>Salo, Karla &amp; Sylvia:</strong> Fija <span className="text-amber-300 font-bold">$3,000</span> | Final <span className="text-red-400 font-bold">$10,000</span>
               </span>
               <span className="bg-slate-800/80 border border-slate-700 text-slate-300 px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0">
                 🎯 <strong>David:</strong> Fija <span className="text-amber-300 font-bold">$6,000</span> | Final <span className="text-red-400 font-bold">$14,000</span>

@@ -32,6 +32,7 @@ const ASESORES: Record<string, Asesor> = {
   ismenia: { nombre: "Ismenia Escalona", telefono: "593999122519" },
   evelyn: { nombre: "Evelyn Narváez", telefono: "593981947894" },
   david: { nombre: "David Santander", telefono: "593980690459" },
+  sylvia: { nombre: "Sylvia Huerta", telefono: "593994271836" },
 };
 
 export function ContadorModule() {
@@ -569,7 +570,7 @@ export function ContadorModule() {
     pdf.setTextColor(11, 37, 69);
     pdf.text("Contacto & WhatsApp:", colA2X + 2, asesorBoxY + 12);
 
-    const phoneStr = asesorObj ? `+${asesorObj.telefono.replace(/(\d{3})(\d{2})(\d{3})(\d{4})/, "$1 $2 $3 $4")}` : "+593 99 038 8493";
+    const phoneStr = asesorObj && asesorObj.telefono ? `+${asesorObj.telefono.replace(/(\d{3})(\d{2})(\d{3})(\d{4})/, "$1 $2 $3 $4")}` : "+593 99 038 8493";
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(8.5);
     pdf.setTextColor(15, 23, 42);

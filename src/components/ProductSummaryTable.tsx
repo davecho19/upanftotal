@@ -1049,10 +1049,9 @@ export function ProductSummaryTable({
 
   // Unique advisers per category
   const advisersUpconta = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(["Karla Haro", "David Santander", "Sylvia Huerta"]);
     salesUpconta.forEach(s => { if (s.asesor) set.add(s.asesor); });
-    const list = Array.from(set);
-    return list.length > 0 ? list : ["Karla Haro", "David Santander"];
+    return Array.from(set);
   }, [salesUpconta]);
 
   const advisersFirmas = useMemo(() => {

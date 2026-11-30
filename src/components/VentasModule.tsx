@@ -65,6 +65,7 @@ const ASESORES: Record<string, string> = {
   ismenia: "Ismenia Escalona",
   evelyn: "Evelyn Narváez",
   david: "David Santander",
+  sylvia: "Sylvia Huerta",
 };
 
 interface PlanOption {
@@ -235,6 +236,7 @@ export function VentasModule({ companyMode, accessProfile }: VentasModuleProps =
       return {
         karla: "Karla Haro",
         david: "David Santander",
+        sylvia: "Sylvia Huerta",
       };
     }
     if (mode === "firmas") {

@@ -526,14 +526,14 @@ export function DashboardModule({ companyMode = "all", accessProfile = null }: D
   };
 
   // Base sales filtered by company mode:
-  // - "upconta" (170622): only Karla Haro & David Santander, and only UpConta products
+  // - "upconta" (170622): only Karla Haro, David Santander & Sylvia Huerta, and only UpConta products
   // - "firmas" (123456 / 1998): only Salomé Estrella, Ismenia Escalona, Evelyn Narváez, and only Firmas products
   // - "all" (0000) / "locked": all records
   const baseSales = useMemo(() => {
     if (companyMode === "upconta") {
       return sales.filter((item) => {
         const advNorm = normalizeText(item.asesor);
-        const isAllowedAdv = advNorm.includes("karla") || advNorm.includes("david");
+        const isAllowedAdv = advNorm.includes("karla") || advNorm.includes("david") || advNorm.includes("sylvia") || advNorm.includes("huerta");
         const isUp = isUpContaSale(item);
         return isAllowedAdv && isUp;
       });
@@ -552,12 +552,14 @@ export function DashboardModule({ companyMode = "all", accessProfile = null }: D
   // Available unique advisers and months based on company baseSales
   const allAdvisers = useMemo(() => {
     const set = new Set<string>();
-    baseSales.forEach(s => { if (s.asesor) set.add(s.asesor); });
-    if (set.size === 0) {
-      if (companyMode === "upconta") return ["Karla Haro", "David Santander"];
-      if (companyMode === "firmas") return ["Salomé Estrella", "Ismenia Escalona", "Evelyn Narváez"];
-      return ["Karla Haro", "Ismenia Escalona", "Salomé Estrella", "Evelyn Narváez", "David Santander"];
+    if (companyMode === "upconta") {
+      ["Karla Haro", "David Santander", "Sylvia Huerta"].forEach(a => set.add(a));
+    } else if (companyMode === "firmas") {
+      ["Salomé Estrella", "Ismenia Escalona", "Evelyn Narváez"].forEach(a => set.add(a));
+    } else {
+      ["Karla Haro", "Ismenia Escalona", "Salomé Estrella", "Sylvia Huerta", "Evelyn Narváez", "David Santander"].forEach(a => set.add(a));
     }
+    baseSales.forEach(s => { if (s.asesor) set.add(s.asesor); });
     return Array.from(set);
   }, [baseSales, companyMode]);
 
@@ -1397,7 +1399,7 @@ export function DashboardModule({ companyMode = "all", accessProfile = null }: D
             >
               <option value="all">
                 {companyMode === "upconta"
-                  ? "Todos los Asesores UpConta (Karla & David)"
+                  ? "Todos los Asesores UpConta (Karla, David & Sylvia)"
                   : companyMode === "firmas"
                   ? "Todas las Asesoras Firmas (Salomé, Ismenia, Evelyn)"
                   : "Todos los Asesores (Equipo Completo)"}

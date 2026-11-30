@@ -235,6 +235,14 @@ const VENDEDORES_UPCONTA: VendedorConfig[] = [
     cantidad: 1,
     especialidad: "UpConta",
     responsabilidad: "Prospección clientes B2C"
+  },
+  {
+    key: "sylvia",
+    nombre: "Sylvia Huerta",
+    rol: "Junior",
+    cantidad: 1,
+    especialidad: "UpConta",
+    responsabilidad: "Prospección clientes B2C"
   }
 ];
 
@@ -2322,7 +2330,7 @@ export function ReporteGerencialModule({ empresa }: ReporteGerencialModuleProps)
               Matriz actualizada dinámicamente con montos en dólares ($) según las ventas del CRM.
             </span>
             <span className="font-bold text-slate-600">
-              {esUpConta ? "Asesores: Karla Haro y David Santander" : "Asesoras: Evelyn, Ismenia y Salomé"}
+              {esUpConta ? "Asesores: Karla Haro, David Santander y Sylvia Huerta" : "Asesoras: Evelyn, Ismenia y Salomé"}
             </span>
           </div>
         </div>
@@ -2630,7 +2638,7 @@ export function ReporteGerencialModule({ empresa }: ReporteGerencialModuleProps)
                 Matriz de cantidad de productos vendida calculada en tiempo real. Ordenada automáticamente de mayor a menor cantidad para conocer los productos más vendidos.
               </span>
               <span className="font-bold text-slate-600">
-                {esUpConta ? "Asesores: Karla Haro y David Santander" : "Equipo Comercial"}
+                {esUpConta ? "Asesores: Karla Haro, David Santander y Sylvia Huerta" : "Equipo Comercial"}
               </span>
             </div>
           </div>
