@@ -259,6 +259,35 @@ export const FIRMAS_DATA: FirmaElectronica[] = [
   { tipo: "PROMO EMPRENDE", vigencia: "3 AÑOS", precio: 38.00 }
 ];
 
+export const FIRMAS_COTIZADOR_DATA: FirmaElectronica[] = [
+  // Persona Natural (Precios Especiales Firmas UpConta - incluye IVA)
+  { tipo: "PERSONA NATURAL", vigencia: "15 DIAS", precio: 6.32 },
+  { tipo: "PERSONA NATURAL", vigencia: "1 AÑO", precio: 17.98 },
+  { tipo: "PERSONA NATURAL", vigencia: "2 AÑOS", precio: 29.00 },
+  { tipo: "PERSONA NATURAL", vigencia: "3 AÑOS", precio: 38.20 },
+  { tipo: "PERSONA NATURAL", vigencia: "4 AÑOS", precio: 47.60 },
+  { tipo: "PERSONA NATURAL", vigencia: "5 AÑOS", precio: 56.34 },
+
+  // Persona Natural RUC (Precios Especiales Firmas UpConta - incluye IVA)
+  { tipo: "PERSONA NATURAL RUC", vigencia: "1 AÑO", precio: 17.98 },
+  { tipo: "PERSONA NATURAL RUC", vigencia: "2 AÑOS", precio: 29.00 },
+  { tipo: "PERSONA NATURAL RUC", vigencia: "3 AÑOS", precio: 38.20 },
+  { tipo: "PERSONA NATURAL RUC", vigencia: "4 AÑOS", precio: 47.60 },
+  { tipo: "PERSONA NATURAL RUC", vigencia: "5 AÑOS", precio: 56.34 },
+
+  // Persona Juridica
+  { tipo: "PERSONA JURIDICA", vigencia: "1 AÑO", precio: 21.84 },
+  { tipo: "PERSONA JURIDICA", vigencia: "2 AÑOS", precio: 25.84 },
+  { tipo: "PERSONA JURIDICA", vigencia: "3 AÑOS", precio: 38.22 },
+  { tipo: "PERSONA JURIDICA", vigencia: "4 AÑOS", precio: 50.93 },
+  { tipo: "PERSONA JURIDICA", vigencia: "5 AÑOS", precio: 63.12 },
+
+  // Promo Emprende
+  { tipo: "PROMO EMPRENDE", vigencia: "1 AÑO", precio: 24.00 },
+  { tipo: "PROMO EMPRENDE", vigencia: "2 AÑOS", precio: 30.00 },
+  { tipo: "PROMO EMPRENDE", vigencia: "3 AÑOS", precio: 38.00 }
+];
+
 export const ADICIONALES_ESTANDAR: AdicionalItem[] = [
   { valor: "IMPUESTOS", precio: 40.00, texto: "Impuestos ($40.00)" },
   { valor: "TESORERÍA", precio: 75.00, texto: "Tesorería ($75.00)" },

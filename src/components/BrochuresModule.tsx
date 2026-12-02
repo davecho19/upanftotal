@@ -5,10 +5,17 @@ interface BrochureItem {
   nombre: string;
   categoria: "Facturación" | "ERP" | "Contador" | "Socios";
   archivo: string;
+  ruta?: string;
 }
 
 const BROCHURES_DATA: BrochureItem[] = [
   // 1. Facturación
+  {
+    categoria: "Facturación",
+    nombre: "Ficha Técnica Facturación Electrónica.pdf",
+    archivo: "Ficha_Te_cnica_FInal_Facturacio_n_Electro_nica_4610c174.pdf",
+    ruta: "/assets/aistudio/Ficha_Te_cnica_FInal_Facturacio_n_Electro_nica_4610c174.pdf"
+  },
   {
     categoria: "Facturación",
     nombre: "Brochure General Facturación 2026.pdf",
@@ -26,6 +33,12 @@ const BROCHURES_DATA: BrochureItem[] = [
   },
 
   // 2. ERP
+  {
+    categoria: "ERP",
+    nombre: "Ficha Técnica ERP.pdf",
+    archivo: "Ficha_Te_cnica_ERP_0fb4578f.pdf",
+    ruta: "/assets/aistudio/Ficha_Te_cnica_ERP_0fb4578f.pdf"
+  },
   {
     categoria: "ERP",
     nombre: "Brochure General Plan ERP 2026.pdf",
@@ -94,8 +107,8 @@ export function BrochuresModule() {
 
   const handleDownload = async (item: BrochureItem) => {
     setDownloadingFile(item.archivo);
+    const url = item.ruta || `/brochures/${encodeURIComponent(item.archivo)}`;
     try {
-      const url = `/brochures/${encodeURIComponent(item.archivo)}`;
       const res = await fetch(url);
       if (!res.ok) throw new Error("Error al obtener el archivo");
       const blob = await res.blob();
@@ -110,7 +123,7 @@ export function BrochuresModule() {
     } catch (err) {
       console.error("Download error:", err);
       // Fallback
-      window.open(`/brochures/${encodeURIComponent(item.archivo)}`, "_blank");
+      window.open(url, "_blank");
     } finally {
       setTimeout(() => {
         setDownloadingFile(null);

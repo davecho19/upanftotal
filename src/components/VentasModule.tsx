@@ -113,6 +113,17 @@ const PRODUCTOS: Record<string, ProductCatalogItem> = {
       { label: "ERP UPCONTA PREMIUN", precio: 1102.64 },
     ],
   },
+  firmas: {
+    label: "Firmas",
+    planes: [
+      { label: "15 Días", precio: 6.32 },
+      { label: "1 Año", precio: 17.98 },
+      { label: "2 Años", precio: 29.00 },
+      { label: "3 Años", precio: 38.20 },
+      { label: "4 Años", precio: 47.60 },
+      { label: "5 Años", precio: 56.34 },
+    ],
+  },
   natural: {
     label: "Firma Natural",
     planesNuevo: [
@@ -255,6 +266,7 @@ export function VentasModule({ companyMode, accessProfile }: VentasModuleProps =
         facturacion: PRODUCTOS.facturacion,
         erp: PRODUCTOS.erp,
         contador: PRODUCTOS.contador,
+        firmas: PRODUCTOS.firmas,
       };
     }
     if (mode === "firmas") {
@@ -285,7 +297,7 @@ export function VentasModule({ companyMode, accessProfile }: VentasModuleProps =
   const isUpcontaPartnerAllowed =
     (mode === "upconta" ||
       companyMode === "upconta" ||
-      ["facturacion", "erp", "contador"].includes(productoKey)) &&
+      ["facturacion", "erp", "contador", "firmas"].includes(productoKey)) &&
     !isFirmas;
 
   // Socio / Distribuidor Selection State
@@ -408,7 +420,7 @@ export function VentasModule({ companyMode, accessProfile }: VentasModuleProps =
 
   // Show/Hide rules
   const productosConAdicionales = ["facturacion", "contador"];
-  const productosConTipoVentaPlan = ["erp", "natural", "natural_ruc", "juridica", "emprende"];
+  const productosConTipoVentaPlan = ["erp", "firmas", "natural", "natural_ruc", "juridica", "emprende"];
   
   const showAdicionales = productosConAdicionales.includes(productoKey);
   const showTipoVentaPlan = productosConTipoVentaPlan.includes(productoKey);
@@ -1015,6 +1027,7 @@ export function VentasModule({ companyMode, accessProfile }: VentasModuleProps =
                     <option value="facturacion">Planes Facturación</option>
                     <option value="erp">Planes ERP Contable</option>
                     <option value="contador">Plan Contador</option>
+                    <option value="firmas">Firmas</option>
                   </optgroup>
                 ) : mode === "firmas" ? (
                   <optgroup label="Firma Electrónica & Promociones (ANF AC)">
@@ -1029,6 +1042,7 @@ export function VentasModule({ companyMode, accessProfile }: VentasModuleProps =
                       <option value="facturacion">Planes Facturación</option>
                       <option value="erp">Planes ERP Contable</option>
                       <option value="contador">Plan Contador</option>
+                      <option value="firmas">Firmas</option>
                     </optgroup>
                     <optgroup label="Firma Electrónica & Promociones (ANF AC)">
                       <option value="natural">Firma Natural</option>

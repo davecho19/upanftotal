@@ -69,6 +69,7 @@ import {
   Plan,
   AsesorInfo,
   FIRMAS_DATA,
+  FIRMAS_COTIZADOR_DATA,
   FirmaElectronica
 } from "./data";
 import { jsPDF } from "jspdf";
@@ -3997,7 +3998,7 @@ export default function App() {
 
                 {/* Grid layout of available vigencias */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
-                  {FIRMAS_DATA.filter(f => f.tipo === selectedSigType).map((f) => {
+                  {FIRMAS_COTIZADOR_DATA.filter(f => f.tipo === selectedSigType).map((f) => {
                     const isAdded = selectedSignatures.some(s => s.tipo === f.tipo && s.vigencia === f.vigencia);
                     return (
                       <button
