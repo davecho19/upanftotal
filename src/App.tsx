@@ -23,6 +23,7 @@ import {
   FileSpreadsheet,
   Building2,
   DollarSign,
+  CreditCard,
   ChevronRight,
   ChevronDown,
   Percent,
@@ -612,7 +613,34 @@ export default function App() {
     nombre: string;
     precio: number;
     cantidad: number;
+    observaciones?: string;
+    isOtro?: boolean;
   }>>([]);
+
+  // Custom "OTRO" add-on form state (Cotizador)
+  const [otroAddonActive, setOtroAddonActive] = useState<boolean>(false);
+  const [otroAddonNombre, setOtroAddonNombre] = useState<string>("");
+  const [otroAddonValor, setOtroAddonValor] = useState<string>("");
+  const [otroAddonObservaciones, setOtroAddonObservaciones] = useState<string>("");
+
+  // Formas de Pago state (Simulador / Cotizador)
+  const CARD_BRAND_OPTIONS = ["Visa", "Mastercard", "Diners Club", "American Express", "Discover"];
+  const [payCashEnabled, setPayCashEnabled] = useState<boolean>(false);
+  const [payCashDiscountPct, setPayCashDiscountPct] = useState<number>(0);
+
+  const [payCardEnabled, setPayCardEnabled] = useState<boolean>(false);
+  const [payCardOptions, setPayCardOptions] = useState<string[]>(["Visa", "Mastercard", "Diners Club"]);
+  const [payCardCustomNote, setPayCardCustomNote] = useState<string>("");
+
+  const [payDirectEnabled, setPayDirectEnabled] = useState<boolean>(false);
+  const [payDirectMonths, setPayDirectMonths] = useState<number>(3);
+  const [payDirectInterestPct, setPayDirectInterestPct] = useState<number>(0);
+
+  const togglePayCardOption = (brand: string) => {
+    setPayCardOptions(prev =>
+      prev.includes(brand) ? prev.filter(b => b !== brand) : [...prev, brand]
+    );
+  };
 
   const [selectedProposalPlans, setSelectedProposalPlans] = useState<Array<{
     id: string;
@@ -778,9 +806,36 @@ export default function App() {
   const planDiscountAmount = planSubtotal * (planDiscountPct / 100);
   const planNetTotal = planSubtotal - planDiscountAmount;
 
-  // Addons subtotal fixed price
+  // Addons subtotal fixed price (includes active "OTRO" custom add-on draft)
   const isErpAnnual = tipoPlan === "erp" && billingCycle === "annual";
-  const addonsSubtotal = selectedAddons.reduce((acc, addon) => acc + (addon.precio * addon.cantidad), 0);
+  const parsedOtroValor = parseFloat(otroAddonValor);
+  const hasDraftOtroAddon =
+    otroAddonActive &&
+    (otroAddonNombre.trim().length > 0 ||
+      (!isNaN(parsedOtroValor) && parsedOtroValor > 0) ||
+      otroAddonObservaciones.trim().length > 0);
+  const allSelectedAddons: Array<{
+    nombre: string;
+    precio: number;
+    cantidad: number;
+    observaciones?: string;
+    isOtro?: boolean;
+    isDraftOtro?: boolean;
+  }> = hasDraftOtroAddon
+    ? [
+        ...selectedAddons,
+        {
+          nombre: otroAddonNombre.trim() || "OTRO",
+          precio: !isNaN(parsedOtroValor) && parsedOtroValor > 0 ? parsedOtroValor : 0,
+          cantidad: 1,
+          observaciones: otroAddonObservaciones.trim(),
+          isOtro: true,
+          isDraftOtro: true
+        }
+      ]
+    : selectedAddons;
+
+  const addonsSubtotal = allSelectedAddons.reduce((acc, addon) => acc + (addon.precio * addon.cantidad), 0);
   const addonsNetTotal = addonsSubtotal;
 
   const signaturesSubtotal = selectedSignatures.reduce((acc, sig) => acc + (sig.precio * sig.cantidad), 0);
@@ -795,6 +850,18 @@ export default function App() {
   const taxAmount = taxableBase * 0.15; // 15% VAT
   const grandTotal = preTaxTotal + taxAmount;
 
+  // Payment methods live calculations
+  const cashDiscountAmount = grandTotal * (payCashDiscountPct / 100);
+  const cashFinalTotal = Math.max(0, grandTotal - cashDiscountAmount);
+  const cardOptionsLabel = [
+    ...payCardOptions,
+    ...(payCardCustomNote.trim() ? [payCardCustomNote.trim()] : [])
+  ].join(", ");
+  const directInterestAmount = grandTotal * (payDirectInterestPct / 100);
+  const directTotalWithInterest = grandTotal + directInterestAmount;
+  const directMonthlyInstallment = payDirectMonths > 0 ? directTotalWithInterest / payDirectMonths : directTotalWithInterest;
+  const hasAnyPaymentMethod = payCashEnabled || payCardEnabled || payDirectEnabled;
+
   // Handle Addon Management
   const handleAddAddon = (addonName: string, price: number) => {
     const existing = selectedAddons.find(a => a.nombre === addonName);
@@ -805,6 +872,26 @@ export default function App() {
     } else {
       setSelectedAddons([...selectedAddons, { nombre: addonName, precio: price, cantidad: 1 }]);
     }
+  };
+
+  const handleCommitOtroAddon = () => {
+    if (!hasDraftOtroAddon) return;
+    const label = otroAddonNombre.trim() || "OTRO";
+    const price = !isNaN(parsedOtroValor) && parsedOtroValor > 0 ? parsedOtroValor : 0;
+    const obs = otroAddonObservaciones.trim();
+    const existing = selectedAddons.find(a => a.nombre.toLowerCase() === label.toLowerCase());
+    if (existing) {
+      setSelectedAddons(selectedAddons.map(a =>
+        a.nombre.toLowerCase() === label.toLowerCase()
+          ? { ...a, precio: price, observaciones: obs || a.observaciones, cantidad: a.cantidad + 1, isOtro: true }
+          : a
+      ));
+    } else {
+      setSelectedAddons([...selectedAddons, { nombre: label, precio: price, cantidad: 1, observaciones: obs, isOtro: true }]);
+    }
+    setOtroAddonNombre("");
+    setOtroAddonValor("");
+    setOtroAddonObservaciones("");
   };
 
   const handleRemoveAddon = (addonName: string) => {
@@ -888,12 +975,15 @@ export default function App() {
       text += `* Plan: ${viewedPlanObj.nombre.toUpperCase()} (${tipoPlan.toUpperCase()})\n`;
     }
 
-    if (selectedAddons.length > 0) {
+    if (allSelectedAddons.length > 0) {
       text += `MÓDULOS ADICIONALES :\n`;
-      selectedAddons.forEach(addon => {
+      allSelectedAddons.forEach(addon => {
         const addonTotal = addon.precio * addon.cantidad;
         const cleanName = addon.nombre.replace(/^ADD-ON:\s*/i, '').toUpperCase();
         text += `* ${cleanName} x${addon.cantidad}: $${addonTotal.toFixed(2)}\n`;
+        if (addon.observaciones) {
+          text += `  Obs: ${addon.observaciones}\n`;
+        }
       });
     }
 
@@ -908,6 +998,20 @@ export default function App() {
 
     text += `\nRESUMEN FINANCIERO:\n`;
     text += `* Valor a cancelar con impuestos: $${grandTotal.toFixed(2)} USD\n`;
+
+    if (hasAnyPaymentMethod) {
+      text += `\nFORMAS DE PAGO:\n`;
+      if (payCashEnabled) {
+        text += `* Efectivo o Transferencia: $${cashFinalTotal.toFixed(2)} USD${payCashDiscountPct > 0 ? ` (Desc. ${payCashDiscountPct}%: -$${cashDiscountAmount.toFixed(2)})` : ""}\n`;
+      }
+      if (payCardEnabled) {
+        text += `* Tarjeta de Crédito al Corriente: $${grandTotal.toFixed(2)} USD${cardOptionsLabel ? ` (${cardOptionsLabel})` : ""}\n`;
+      }
+      if (payDirectEnabled) {
+        text += `* Crédito Directo (${payDirectMonths} ${payDirectMonths === 1 ? "mes" : "meses"}): ${payDirectMonths} ${payDirectMonths === 1 ? "cuota" : "cuotas"} de $${directMonthlyInstallment.toFixed(2)} USD — Total: $${directTotalWithInterest.toFixed(2)} USD${payDirectInterestPct > 0 ? ` (Interés extra: ${payDirectInterestPct}%)` : ""}\n`;
+      }
+    }
+
     text += `Quedamos a su entera disposición para cualquier inquietud.`;
     
     return text;
@@ -2113,20 +2217,38 @@ export default function App() {
       }
     }
 
-    // Addons table rows
-    if (selectedAddons.length > 0) {
-      selectedAddons.forEach((addon, idx) => {
+    // Addons table rows (includes custom "OTRO" add-on with description & observations)
+    if (allSelectedAddons.length > 0) {
+      allSelectedAddons.forEach((addon, idx) => {
         let cellX = MX;
         let cleanAddonName = addon.nombre.replace(/^ADD-ON:\s*/i, '').trim().toUpperCase();
         
         // Detailed voucher info for contador additional plans (Light, Base, Power)
-        if (cleanAddonName === "UP LIGHT" || cleanAddonName.includes("LIGHT")) {
-          cleanAddonName = "UP LIGHT (70 COMPROBANTES)";
-        } else if (cleanAddonName === "UP BASE" || cleanAddonName.includes("BASE")) {
-          cleanAddonName = "UP BASE (500 COMPROBANTES)";
-        } else if (cleanAddonName === "UP POWER" || cleanAddonName.includes("POWER")) {
-          cleanAddonName = "UP POWER (COMPROBANTES ILIMITADOS)";
+        if (!addon.isOtro) {
+          if (cleanAddonName === "UP LIGHT" || cleanAddonName.includes("LIGHT")) {
+            cleanAddonName = "UP LIGHT (70 COMPROBANTES)";
+          } else if (cleanAddonName === "UP BASE" || cleanAddonName.includes("BASE")) {
+            cleanAddonName = "UP BASE (500 COMPROBANTES)";
+          } else if (cleanAddonName === "UP POWER" || cleanAddonName.includes("POWER")) {
+            cleanAddonName = "UP POWER (COMPROBANTES ILIMITADOS)";
+          }
         }
+
+        const obsText = addon.observaciones?.trim() ? `Observaciones: ${addon.observaciones.trim()}` : "";
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(8);
+        const titleLines: string[] = pdf.splitTextToSize(cleanAddonName, colWidths[0] - 6);
+        let obsLines: string[] = [];
+        if (obsText) {
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(6.5);
+          obsLines = pdf.splitTextToSize(obsText, colWidths[0] - 6);
+        }
+
+        const isMultiline = titleLines.length > 1 || obsLines.length > 0;
+        const rowH = isMultiline
+          ? Math.max(9.5, 4.2 + titleLines.length * 3.8 + (obsLines.length > 0 ? 1.4 + obsLines.length * 3.1 : 0) + 2)
+          : 7.5;
 
         const cells = [
           { text: cleanAddonName, align: "left" },
@@ -2140,17 +2262,39 @@ export default function App() {
           pdf.setDrawColor(...C_GRID_BORDER);
           pdf.setLineWidth(0.2);
           const cw = colWidths[cellIdx];
-          pdf.rect(cellX, tableY, cw, 7.5, "FD");
+          pdf.rect(cellX, tableY, cw, rowH, "FD");
 
-          pdf.setTextColor(...C_DARK_TEXT);
-          pdf.setFont("helvetica", cellIdx === 0 ? "bold" : "normal");
-          const textW = pdf.getTextWidth(cell.text);
-          pdf.setFontSize(cellIdx === 0 && textW > cw - 4 ? 7 : 8);
-          const tX = cell.align === "right" ? cellX + cw - 2.5 : cell.align === "center" ? cellX + cw / 2 : cellX + 3;
-          pdf.text(cell.text, tX, tableY + 4.8, { align: cell.align as "left" | "center" | "right" });
+          if (cellIdx === 0 && isMultiline) {
+            pdf.setTextColor(...C_DARK_TEXT);
+            pdf.setFont("helvetica", "bold");
+            pdf.setFontSize(8);
+            let innerY = tableY + 4.5;
+            titleLines.forEach((line) => {
+              pdf.text(line, cellX + 3, innerY, { align: "left" });
+              innerY += 3.8;
+            });
+            if (obsLines.length > 0) {
+              innerY += 0.6;
+              pdf.setFont("helvetica", "normal");
+              pdf.setFontSize(6.5);
+              pdf.setTextColor(71, 85, 105);
+              obsLines.forEach((line) => {
+                pdf.text(line, cellX + 3, innerY, { align: "left" });
+                innerY += 3.1;
+              });
+            }
+          } else {
+            pdf.setTextColor(...C_DARK_TEXT);
+            pdf.setFont("helvetica", cellIdx === 0 ? "bold" : "normal");
+            const textW = pdf.getTextWidth(cell.text);
+            pdf.setFontSize(cellIdx === 0 && textW > cw - 4 ? 7 : 8);
+            const tX = cell.align === "right" ? cellX + cw - 2.5 : cell.align === "center" ? cellX + cw / 2 : cellX + 3;
+            const tY = isMultiline ? tableY + 5.2 : tableY + 4.8;
+            pdf.text(cell.text, tX, tY, { align: cell.align as "left" | "center" | "right" });
+          }
           cellX += cw;
         });
-        tableY += 7.5;
+        tableY += rowH;
       });
     }
 
@@ -2192,7 +2336,8 @@ export default function App() {
     const boxX = MX + 118 + 5;
     const boxW = PAGE_W - MX - boxX;
     const boxY = Math.max(54, lineY + 14);
-    const boxH = Math.max(tableY - boxY, 40);
+    const boxH = Math.max(tableY - boxY, 48);
+    const boxBottomY = boxY + boxH;
 
     pdf.setFillColor(255, 255, 255);
     pdf.setDrawColor(...C_PRIMARY);
@@ -2227,7 +2372,7 @@ export default function App() {
       if (planDiscountPct > 0) drawBoxLine(`Desc. Plan (${planDiscountPct}%):`, `-$${pdfPlanDiscountAmount.toFixed(2)}`);
     }
     
-    if (selectedAddons.length > 0) {
+    if (allSelectedAddons.length > 0) {
       drawBoxLine("Subtotal Adicionales:", `$${addonsSubtotal.toFixed(2)}`);
     }
 
@@ -2250,46 +2395,110 @@ export default function App() {
 
     // Large banner total at the bottom of the card
     pdf.setFillColor(...C_PRIMARY);
-    pdf.rect(boxX + 0.2, tableY - 10, boxW - 0.4, 9.8, "F");
+    pdf.rect(boxX + 0.2, boxBottomY - 10, boxW - 0.4, 9.8, "F");
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(9);
     pdf.setTextColor(...C_HEADER_TEXT);
-    pdf.text("TOTAL ESTIMADO USD", boxX + 4, tableY - 4);
+    pdf.text("TOTAL USD", boxX + 4, boxBottomY - 4);
     
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(11);
     pdf.setTextColor(...C_BANNER_PRICE);
-    pdf.text(`$${pdfGrandTotal.toFixed(2)}`, boxX + boxW - 4, tableY - 4, { align: "right" });
+    pdf.text(`$${pdfGrandTotal.toFixed(2)}`, boxX + boxW - 4, boxBottomY - 4, { align: "right" });
 
-    // 6. Client Notes block if present
-    let nextY = tableY + 11;
-    if (clientNotes.trim()) {
-      const noteText = clientNotes.trim();
-      const noteMaxWidth = PAGE_W - 2 * MX - 10;
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(9);
-      const noteLines = pdf.splitTextToSize(noteText, noteMaxWidth);
-      const lineHeight = 4.2;
-      const boxHeight = 11 + (noteLines.length * lineHeight);
+    // 5.5. Formas de Pago block if any option is enabled
+    const contentBottomY = Math.max(tableY, boxBottomY);
+    let nextY = contentBottomY + 6;
 
-      pdf.setFillColor(254, 252, 232); // light cream background
-      pdf.setDrawColor(234, 179, 8); // amber border
-      pdf.setLineWidth(0.4);
+    if (hasAnyPaymentMethod) {
+      const pdfCashDiscount = pdfGrandTotal * (payCashDiscountPct / 100);
+      const pdfCashFinal = Math.max(0, pdfGrandTotal - pdfCashDiscount);
+      const pdfDirectInterest = pdfGrandTotal * (payDirectInterestPct / 100);
+      const pdfDirectTotal = pdfGrandTotal + pdfDirectInterest;
+      const pdfDirectQuota = payDirectMonths > 0 ? pdfDirectTotal / payDirectMonths : pdfDirectTotal;
 
-      pdf.roundedRect(MX, nextY, PAGE_W - 2 * MX, boxHeight, 2, 2, "FD");
+      const paymentRows: Array<{ title: string; detail: string; amount: string }> = [];
+      if (payCashEnabled) {
+        paymentRows.push({
+          title: "EFECTIVO O TRANSFERENCIA",
+          detail: payCashDiscountPct > 0
+            ? `Descuento especial del ${payCashDiscountPct}% (-$${pdfCashDiscount.toFixed(2)} USD)`
+            : "Pago de contado o transferencia bancaria directa",
+          amount: `$${pdfCashFinal.toFixed(2)} USD`
+        });
+      }
+      if (payCardEnabled) {
+        paymentRows.push({
+          title: "TARJETA DE CRÉDITO (AL CORRIENTE)",
+          detail: cardOptionsLabel ? `Tarjetas aceptadas: ${cardOptionsLabel}` : "Pago corriente con tarjeta de crédito",
+          amount: `$${pdfGrandTotal.toFixed(2)} USD`
+        });
+      }
+      if (payDirectEnabled) {
+        paymentRows.push({
+          title: `CRÉDITO DIRECTO (${payDirectMonths} ${payDirectMonths === 1 ? "MES" : "MESES"})`,
+          detail: `${payDirectMonths} ${payDirectMonths === 1 ? "cuota mensual" : "cuotas mensuales"} de $${pdfDirectQuota.toFixed(2)} USD${payDirectInterestPct > 0 ? ` • Interés extra ${payDirectInterestPct}% (+$${pdfDirectInterest.toFixed(2)})` : " • Sin interés"}`,
+          amount: `$${pdfDirectTotal.toFixed(2)} USD`
+        });
+      }
 
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(9.5);
-      pdf.setTextColor(15, 23, 42);
-      pdf.text("NOTA:", MX + 5, nextY + 5.5);
+      const payHeaderH = 6;
+      const payRowH = 8.2;
+      const payBoxH = payHeaderH + paymentRows.length * payRowH;
 
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(9);
-      pdf.setTextColor(30, 41, 59);
-      pdf.text(noteText, MX + 5, nextY + 10.5, { maxWidth: noteMaxWidth, align: "left" });
+      if (nextY + payBoxH <= 238) {
+        const fullW = PAGE_W - 2 * MX;
+        pdf.setFillColor(255, 255, 255);
+        pdf.setDrawColor(...C_PRIMARY);
+        pdf.setLineWidth(0.3);
+        pdf.roundedRect(MX, nextY, fullW, payBoxH, 1.5, 1.5, "FD");
 
-      nextY += boxHeight + 8;
+        pdf.setFillColor(...C_PRIMARY);
+        pdf.rect(MX + 0.2, nextY + 0.2, fullW - 0.4, payHeaderH, "F");
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(8);
+        pdf.setTextColor(...C_HEADER_TEXT);
+        pdf.text("FORMAS DE PAGO", MX + 4, nextY + 4.2);
+
+        let pRowY = nextY + payHeaderH;
+        paymentRows.forEach((pRow, pIdx) => {
+          if (pIdx % 2 === 1) {
+            pdf.setFillColor(...C_LIGHT_ROW);
+            pdf.rect(MX + 0.3, pRowY, fullW - 0.6, payRowH - 0.2, "F");
+          }
+          if (pIdx > 0) {
+            pdf.setDrawColor(...C_GRID_BORDER);
+            pdf.setLineWidth(0.15);
+            pdf.line(MX + 1, pRowY, PAGE_W - MX - 1, pRowY);
+          }
+
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(7.5);
+          pdf.setTextColor(...C_PRIMARY);
+          pdf.text(pRow.title, MX + 3.5, pRowY + 3.4);
+
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(6.8);
+          pdf.setTextColor(71, 85, 105);
+          const maxDetailW = fullW - 42;
+          const detailLines = pdf.splitTextToSize(pRow.detail, maxDetailW);
+          pdf.text(detailLines[0] || pRow.detail, MX + 3.5, pRowY + 6.8);
+
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(8.5);
+          pdf.setTextColor(...C_DARK_TEXT);
+          pdf.text(pRow.amount, PAGE_W - MX - 3.5, pRowY + 5.2, { align: "right" });
+
+          pRowY += payRowH;
+        });
+
+        nextY += payBoxH + 5;
+      }
+    } else {
+      nextY = contentBottomY + 11;
     }
+
+    // (Client Notes / Condiciones Especiales moved to Page 2 — Ficha Técnica, before modules)
 
     // 7. Signature Footer Executive Section - Formato Oficial Datos del Asesor Asignado
     const asesorBoxY = 241;
@@ -2435,6 +2644,70 @@ export default function App() {
     const colGap = 4;
     let cardY = p2LineY + 7;
 
+    // Notas o Condiciones Especiales on Page 2 (Ficha Técnica, before modules) - Font size 12, up to 1500 chars
+    if (clientNotes.trim()) {
+      const noteText = clientNotes.trim().slice(0, 1500);
+      const noteMaxWidth = PAGE_W - 2 * MX - 10;
+      const noteFontSize = 12;
+      const noteLineHeight = 5.4;
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(noteFontSize);
+      const allNoteLines: string[] = pdf.splitTextToSize(noteText, noteMaxWidth);
+
+      let lineIdx = 0;
+      let isFirstChunk = true;
+
+      while (lineIdx < allNoteLines.length) {
+        const headerOffset = isFirstChunk ? 10 : 5;
+        const availableH = (PAGE_H - 14) - cardY - headerOffset - 4;
+        const maxLinesHere = Math.max(1, Math.floor(availableH / noteLineHeight));
+        const chunkLines = allNoteLines.slice(lineIdx, lineIdx + maxLinesHere);
+        const boxHeight = headerOffset + (chunkLines.length * noteLineHeight) + 3.5;
+
+        pdf.setFillColor(254, 252, 232); // light cream background
+        pdf.setDrawColor(234, 179, 8); // amber border
+        pdf.setLineWidth(0.4);
+        pdf.roundedRect(MX, cardY, PAGE_W - 2 * MX, boxHeight, 2, 2, "FD");
+
+        if (isFirstChunk) {
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(noteFontSize);
+          pdf.setTextColor(15, 23, 42);
+          pdf.text("NOTAS O CONDICIONES ESPECIALES:", MX + 5, cardY + 7);
+        }
+
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(noteFontSize);
+        pdf.setTextColor(30, 41, 59);
+        let textY = cardY + (isFirstChunk ? 13.5 : 7.5);
+        chunkLines.forEach((line) => {
+          pdf.text(line, MX + 5, textY, { align: "left" });
+          textY += noteLineHeight;
+        });
+
+        cardY += boxHeight + 7;
+        lineIdx += chunkLines.length;
+        isFirstChunk = false;
+
+        if (lineIdx < allNoteLines.length) {
+          pdf.addPage();
+          drawPageStructure();
+
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(14);
+          pdf.setTextColor(...C_PRIMARY);
+          pdf.text("FICHA TÉCNICA Y COBERTURA DE MÓDULOS", PAGE_W - MX, 17, { align: "right" });
+
+          const contLineY = 25;
+          pdf.setDrawColor(...C_PRIMARY);
+          pdf.setLineWidth(0.5);
+          pdf.line(MX, contLineY, PAGE_W - MX, contLineY);
+          cardY = contLineY + 7;
+        }
+      }
+    }
+
     // Collect unique modules to display technical cards on Page 2
     const moduleSet = new Set<string>();
 
@@ -2496,7 +2769,7 @@ export default function App() {
       }
 
       // Check if row exceeds page height and needs a new page
-      if (cardY + 60 > PAGE_H - 10) {
+      if (colIdx === 0 && cardY + 68 > PAGE_H - 10) {
         pdf.addPage();
         drawPageStructure();
 
@@ -3872,15 +4145,21 @@ export default function App() {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Notas o Condiciones Especiales
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Notas o Condiciones Especiales
+                    </label>
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      {clientNotes.length}/1500 caracteres
+                    </span>
+                  </div>
                   <textarea
-                    rows={2}
-                    placeholder="Escribe comentarios, vigencia de la oferta o acuerdos previos de pago..."
+                    rows={4}
+                    maxLength={1500}
+                    placeholder="Escribe comentarios, vigencia de la oferta o acuerdos previos de pago (hasta 1500 caracteres)..."
                     value={clientNotes}
-                    onChange={(e) => setClientNotes(e.target.value)}
-                    className="bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0B2545] resize-none"
+                    onChange={(e) => setClientNotes(e.target.value.slice(0, 1500))}
+                    className="bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#0B2545] resize-y"
                   />
                 </div>
               </div>
@@ -4000,6 +4279,7 @@ export default function App() {
                     return (
                       <button
                         key={opt.valor}
+                        type="button"
                         onClick={() => handleAddAddon(opt.valor, opt.precio)}
                         className={`p-2.5 rounded-xl border text-left text-xs transition-all flex justify-between items-center cursor-pointer ${
                           isAdded
@@ -4015,7 +4295,114 @@ export default function App() {
                       </button>
                     );
                   })}
+
+                  {/* Opción OTRO (Adicional Personalizado) */}
+                  <button
+                    type="button"
+                    onClick={() => setOtroAddonActive(prev => !prev)}
+                    className={`p-2.5 rounded-xl border text-left text-xs transition-all flex justify-between items-center cursor-pointer ${
+                      otroAddonActive || selectedAddons.some(a => a.isOtro)
+                        ? "bg-blue-50 border-[#0B2545] text-slate-800 shadow-sm"
+                        : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div>
+                      <span className="font-bold block text-slate-800 text-[11px]">OTRO</span>
+                      <span className="text-[10px] text-slate-500">Valor manual</span>
+                    </div>
+                    <Plus className="w-4 h-4 text-[#0B2545]" />
+                  </button>
                 </div>
+
+                {/* Campos habilitados cuando se selecciona OTRO */}
+                {otroAddonActive && (
+                  <div className="bg-white p-4 rounded-xl border border-[#0B2545]/25 shadow-xs space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B2545]">
+                        Detalle de Adicional Personalizado (Otro)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtroAddonActive(false);
+                          setOtroAddonNombre("");
+                          setOtroAddonValor("");
+                          setOtroAddonObservaciones("");
+                        }}
+                        className="text-[10px] font-bold text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
+                      >
+                        Cerrar
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2 flex flex-col gap-1">
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Descripción del Adicional
+                        </label>
+                        <input
+                          type="text"
+                          value={otroAddonNombre}
+                          onChange={(e) => setOtroAddonNombre(e.target.value)}
+                          placeholder="Ej: Desarrollo personalizado"
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#0B2545]"
+                        />
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Valor ($)
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">$</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={otroAddonValor}
+                            onChange={(e) => setOtroAddonValor(e.target.value)}
+                            placeholder="0.00"
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-7 pr-3 py-2 text-xs font-bold text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#0B2545]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Observaciones
+                        </label>
+                        <span className="text-[10px] font-semibold text-slate-400">
+                          {otroAddonObservaciones.length}/1000 caracteres
+                        </span>
+                      </div>
+                      <textarea
+                        rows={3}
+                        maxLength={1000}
+                        value={otroAddonObservaciones}
+                        onChange={(e) => setOtroAddonObservaciones(e.target.value.slice(0, 1000))}
+                        placeholder="Agregar observaciones (hasta 1000 caracteres)..."
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#0B2545] resize-y"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between flex-wrap gap-2 pt-1">
+                      <span className="text-[10px] text-slate-500">
+                        Se imprimirá automáticamente en el detalle de la propuesta económica del PDF.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCommitOtroAddon}
+                        disabled={!hasDraftOtroAddon}
+                        className="px-3 py-1.5 bg-[#0B2545] hover:bg-[#061830] disabled:opacity-40 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Agregar a la lista</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Adicional Firmas Section */}
@@ -4066,6 +4453,237 @@ export default function App() {
                       </button>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* Formas de Pago Section */}
+              <div className="bg-slate-50 p-5 rounded-xl border border-slate-200 space-y-4">
+                <div className="flex justify-between items-center flex-wrap gap-2">
+                  <h4 className="text-xs font-bold uppercase tracking-widest text-slate-700 flex items-center gap-1.5">
+                    <CreditCard className="w-4 h-4 text-[#0B2545]" />
+                    Formas de Pago
+                  </h4>
+                  <span className="text-[10px] text-slate-500 font-medium">
+                    Elige 1, 2 o las 3 opciones
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {/* Opción 1: Efectivo o Transferencia */}
+                  <div className={`rounded-xl border transition-all ${payCashEnabled ? "bg-white border-[#0B2545] shadow-xs" : "bg-white/70 border-slate-200"}`}>
+                    <label className="flex items-center justify-between gap-3 p-3.5 cursor-pointer">
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={payCashEnabled}
+                          onChange={(e) => setPayCashEnabled(e.target.checked)}
+                          className="w-4 h-4 accent-[#0B2545] rounded cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-extrabold text-slate-800 block">Efectivo o Transferencia</span>
+                          <span className="text-[10px] text-slate-500">Pago de contado con opción de descuento</span>
+                        </div>
+                      </div>
+                      {payCashEnabled && (
+                        <span className="text-xs font-black text-[#0B2545]">
+                          ${cashFinalTotal.toFixed(2)} USD
+                        </span>
+                      )}
+                    </label>
+
+                    {payCashEnabled && (
+                      <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            Descuento (%)
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.5"
+                              placeholder="Ej: 5"
+                              value={payCashDiscountPct === 0 ? "" : payCashDiscountPct}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value);
+                                setPayCashDiscountPct(isNaN(val) ? 0 : Math.min(100, Math.max(0, val)));
+                              }}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 pr-7 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0B2545]"
+                            />
+                            <span className="absolute right-2.5 top-1.5 text-xs font-bold text-slate-400">%</span>
+                          </div>
+                        </div>
+
+                        <div className="bg-emerald-50/70 border border-emerald-200 rounded-lg p-2.5 text-xs">
+                          <div className="flex justify-between items-center text-[11px] font-bold text-emerald-900">
+                            <span>Total Contado:</span>
+                            <span className="text-sm font-black">${cashFinalTotal.toFixed(2)} USD</span>
+                          </div>
+                          {payCashDiscountPct > 0 && (
+                            <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">
+                              Descuento {payCashDiscountPct}% aplicado (-${cashDiscountAmount.toFixed(2)})
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Opción 2: Tarjeta de Crédito al Corriente */}
+                  <div className={`rounded-xl border transition-all ${payCardEnabled ? "bg-white border-[#0B2545] shadow-xs" : "bg-white/70 border-slate-200"}`}>
+                    <label className="flex items-center justify-between gap-3 p-3.5 cursor-pointer">
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={payCardEnabled}
+                          onChange={(e) => setPayCardEnabled(e.target.checked)}
+                          className="w-4 h-4 accent-[#0B2545] rounded cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-extrabold text-slate-800 block">Tarjeta de Crédito al Corriente</span>
+                          <span className="text-[10px] text-slate-500">Selecciona las opciones de tarjeta aceptadas</span>
+                        </div>
+                      </div>
+                      {payCardEnabled && (
+                        <span className="text-xs font-black text-[#0B2545]">
+                          ${grandTotal.toFixed(2)} USD
+                        </span>
+                      )}
+                    </label>
+
+                    {payCardEnabled && (
+                      <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2.5">
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1.5">
+                            Opciones de Tarjeta:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {CARD_BRAND_OPTIONS.map((brand) => {
+                              const selected = payCardOptions.includes(brand);
+                              return (
+                                <button
+                                  key={brand}
+                                  type="button"
+                                  onClick={() => togglePayCardOption(brand)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all flex items-center gap-1 cursor-pointer ${
+                                    selected
+                                      ? "bg-[#0B2545] text-white border-[#0B2545] shadow-2xs"
+                                      : "bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300"
+                                  }`}
+                                >
+                                  {selected && <Check className="w-3 h-3" />}
+                                  <span>{brand}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            Otras tarjetas o detalle (opcional)
+                          </label>
+                          <input
+                            type="text"
+                            value={payCardCustomNote}
+                            onChange={(e) => setPayCardCustomNote(e.target.value)}
+                            placeholder="Ej: Banco Pichincha, Produbanco, Link de pago..."
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#0B2545]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Opción 3: Crédito Directo */}
+                  <div className={`rounded-xl border transition-all ${payDirectEnabled ? "bg-white border-[#0B2545] shadow-xs" : "bg-white/70 border-slate-200"}`}>
+                    <label className="flex items-center justify-between gap-3 p-3.5 cursor-pointer">
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={payDirectEnabled}
+                          onChange={(e) => setPayDirectEnabled(e.target.checked)}
+                          className="w-4 h-4 accent-[#0B2545] rounded cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-extrabold text-slate-800 block">Crédito Directo</span>
+                          <span className="text-[10px] text-slate-500">Financiamiento de 1 a 12 meses con cálculo automático de cuotas</span>
+                        </div>
+                      </div>
+                      {payDirectEnabled && (
+                        <span className="text-xs font-black text-[#0B2545]">
+                          {payDirectMonths}x ${directMonthlyInstallment.toFixed(2)}
+                        </span>
+                      )}
+                    </label>
+
+                    {payDirectEnabled && (
+                      <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="flex flex-col gap-1">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              Plazo (Meses)
+                            </label>
+                            <select
+                              value={payDirectMonths}
+                              onChange={(e) => setPayDirectMonths(Number(e.target.value))}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0B2545] cursor-pointer"
+                            >
+                              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                                <option key={m} value={m}>
+                                  {m} {m === 1 ? "mes" : "meses"}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="flex flex-col gap-1">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              Interés Extra (%)
+                            </label>
+                            <div className="relative">
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.1"
+                                placeholder="Ej: 5"
+                                value={payDirectInterestPct === 0 ? "" : payDirectInterestPct}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  setPayDirectInterestPct(isNaN(val) ? 0 : Math.max(0, val));
+                                }}
+                                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 pr-7 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0B2545]"
+                              />
+                              <span className="absolute right-2.5 top-1.5 text-xs font-bold text-slate-400">%</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-blue-50/70 border border-blue-200 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-800 block">
+                              Cuota Mensual Calculada ({payDirectMonths} {payDirectMonths === 1 ? "cuota" : "cuotas"})
+                            </span>
+                            <span className="text-base font-black text-[#0B2545]">
+                              ${directMonthlyInstallment.toFixed(2)} USD / mes
+                            </span>
+                          </div>
+                          <div className="sm:text-right text-[11px]">
+                            <span className="text-slate-600 font-semibold block">
+                              Total financiado: <strong className="text-slate-900">${directTotalWithInterest.toFixed(2)} USD</strong>
+                            </span>
+                            {payDirectInterestPct > 0 && (
+                              <span className="text-[10px] text-blue-700 font-bold">
+                                Interés extra ({payDirectInterestPct}%): +${directInterestAmount.toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -4608,40 +5226,47 @@ export default function App() {
                   )}
 
                   {/* Addons summary listing */}
-                  {selectedAddons.length > 0 && (
+                  {allSelectedAddons.length > 0 && (
                     <div className="space-y-3 pt-3 border-t border-slate-200">
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block">Módulos Extra (Add-ons)</span>
                       
                       <div className="space-y-2">
-                        {selectedAddons.map((addon) => {
+                        {allSelectedAddons.map((addon, idx) => {
                           const addonTotal = addon.precio * addon.cantidad;
                           return (
-                            <div key={addon.nombre} className="bg-white p-2.5 rounded-lg border border-slate-200 shadow-sm flex flex-col gap-2">
-                              <div className="flex justify-between items-center text-[11px]">
-                                <span className="font-bold text-slate-700">• {addon.nombre}</span>
-                                <div className="flex items-center gap-2">
-                                  <div className="flex items-center gap-1 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleUpdateAddonQty(addon.nombre, addon.cantidad - 1)}
-                                      className="text-[10px] font-black text-slate-600 hover:text-slate-900 px-1 cursor-pointer"
-                                      title="Disminuir cantidad"
-                                    >
-                                      -
-                                    </button>
-                                    <span className="text-[10px] font-bold text-slate-800">{addon.cantidad}</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleUpdateAddonQty(addon.nombre, addon.cantidad + 1)}
-                                      className="text-[10px] font-black text-slate-600 hover:text-slate-900 px-1 cursor-pointer"
-                                      title="Aumentar cantidad"
-                                    >
-                                      +
-                                    </button>
-                                  </div>
+                            <div key={`${addon.nombre}-${addon.isDraftOtro ? "draft" : idx}`} className="bg-white p-2.5 rounded-lg border border-slate-200 shadow-sm flex flex-col gap-2">
+                              <div className="flex justify-between items-center text-[11px] gap-2">
+                                <span className="font-bold text-slate-700 break-words">• {addon.nombre}</span>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {!addon.isDraftOtro && (
+                                    <div className="flex items-center gap-1 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleUpdateAddonQty(addon.nombre, addon.cantidad - 1)}
+                                        className="text-[10px] font-black text-slate-600 hover:text-slate-900 px-1 cursor-pointer"
+                                        title="Disminuir cantidad"
+                                      >
+                                        -
+                                      </button>
+                                      <span className="text-[10px] font-bold text-slate-800">{addon.cantidad}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleUpdateAddonQty(addon.nombre, addon.cantidad + 1)}
+                                        className="text-[10px] font-black text-slate-600 hover:text-slate-900 px-1 cursor-pointer"
+                                        title="Aumentar cantidad"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                  )}
                                   <span className="font-extrabold text-slate-800">${addonTotal.toFixed(2)}</span>
                                 </div>
                               </div>
+                              {addon.observaciones && (
+                                <p className="text-[10px] text-slate-500 leading-snug bg-slate-50 rounded px-2 py-1 border border-slate-100 whitespace-pre-wrap break-words">
+                                  <strong className="text-slate-600">Obs:</strong> {addon.observaciones}
+                                </p>
+                              )}
                               <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5">
                                 <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Modificar Precio:</span>
                                 <div className="flex items-center gap-1.5">
@@ -4653,16 +5278,29 @@ export default function App() {
                                       value={addon.precio}
                                       onChange={(e) => {
                                         const val = parseFloat(e.target.value);
-                                        handleUpdateAddonPrice(addon.nombre, isNaN(val) ? 0 : val);
+                                        if (addon.isDraftOtro) {
+                                          setOtroAddonValor(e.target.value);
+                                        } else {
+                                          handleUpdateAddonPrice(addon.nombre, isNaN(val) ? 0 : val);
+                                        }
                                       }}
-                                      className="w-12 bg-transparent text-right font-bold text-[11px] text-slate-750 focus:outline-none p-0 border-none"
+                                      className="w-14 bg-transparent text-right font-bold text-[11px] text-slate-750 focus:outline-none p-0 border-none"
                                       title="Modificar precio unitario del Add-on"
                                     />
                                     <span className="text-[9px] text-slate-400 font-bold">{cycleLabel}</span>
                                   </div>
                                   <button
                                     type="button"
-                                    onClick={() => handleRemoveAddon(addon.nombre)}
+                                    onClick={() => {
+                                      if (addon.isDraftOtro) {
+                                        setOtroAddonNombre("");
+                                        setOtroAddonValor("");
+                                        setOtroAddonObservaciones("");
+                                        setOtroAddonActive(false);
+                                      } else {
+                                        handleRemoveAddon(addon.nombre);
+                                      }
+                                    }}
                                     className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors cursor-pointer"
                                     title="Eliminar de la propuesta"
                                   >
@@ -4765,6 +5403,54 @@ export default function App() {
                       <span className="text-[#0B2545] font-extrabold text-base">${grandTotal.toFixed(2)} USD</span>
                     </div>
                   </div>
+
+                  {/* Formas de Pago Preview */}
+                  {hasAnyPaymentMethod && (
+                    <div className="pt-3 border-t border-slate-200 space-y-2">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block">
+                        Formas de Pago
+                      </span>
+                      <div className="space-y-1.5">
+                        {payCashEnabled && (
+                          <div className="bg-white p-2.5 rounded-lg border border-slate-200 text-[11px]">
+                            <div className="flex justify-between items-center font-bold text-slate-800">
+                              <span>• Efectivo o Transferencia</span>
+                              <span className="text-[#0B2545] font-black">${cashFinalTotal.toFixed(2)}</span>
+                            </div>
+                            {payCashDiscountPct > 0 && (
+                              <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">
+                                Descuento {payCashDiscountPct}% (-${cashDiscountAmount.toFixed(2)})
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {payCardEnabled && (
+                          <div className="bg-white p-2.5 rounded-lg border border-slate-200 text-[11px]">
+                            <div className="flex justify-between items-center font-bold text-slate-800">
+                              <span>• Tarjeta de Crédito (Corriente)</span>
+                              <span className="text-[#0B2545] font-black">${grandTotal.toFixed(2)}</span>
+                            </div>
+                            {cardOptionsLabel && (
+                              <div className="text-[10px] text-slate-500 mt-0.5">
+                                Tarjetas: {cardOptionsLabel}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {payDirectEnabled && (
+                          <div className="bg-white p-2.5 rounded-lg border border-slate-200 text-[11px]">
+                            <div className="flex justify-between items-center font-bold text-slate-800">
+                              <span>• Crédito Directo ({payDirectMonths} {payDirectMonths === 1 ? "mes" : "meses"})</span>
+                              <span className="text-[#0B2545] font-black">${directMonthlyInstallment.toFixed(2)}/mes</span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-0.5">
+                              Total financiado: ${directTotalWithInterest.toFixed(2)} USD{payDirectInterestPct > 0 ? ` (+${payDirectInterestPct}% interés)` : ""}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Copy / Share / Download Action Trigger Grid */}
