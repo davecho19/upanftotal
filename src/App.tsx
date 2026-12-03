@@ -224,6 +224,17 @@ export default function App() {
   // Default proposal notes requested by user
   const DEFAULT_CLIENT_NOTES = "Nuestra solución se adapta a las necesidades de su empresa, integrando únicamente los módulos que aportan valor a su operación. De esta manera, podrá administrar todos sus procesos desde una única plataforma, optimizando tiempo, recursos y productividad.";
 
+  // Special proposal notes when PLAN CONTADOR FULL X10 is selected
+  const CONTADOR_FULL_X10_NOTES = `PLAN PREFERENCIAL PARA CONTADORES
+
+Una solución integral diseñada especialmente para profesionales Contables que administran múltiples empresas.
+
+Acceda a una plataforma que le permite gestionar hasta 10 empresas, con 6 módulos, 2.000 comprobantes anuales y 20 usuarios, centralizando el control de facturación, servicios, inventarios, nómina, activos fijos, impuestos y contabilidad. Optimice su tiempo, simplifique la gestión de sus clientes y amplíe su capacidad de atención desde un solo lugar, con todas las herramientas que necesita para potenciar su ejercicio profesional.
+
+El costo por usuario adicional es de $25 + IVA al año. El costo por empresa de un sistema contable full sale alrededor de $92 por empresa al año en esta propuesta.
+
+Adicional se entrega como beneficio bajo este plan, la distribución de firmas electrónicas con nuestra certificadora ANF, plataforma y precio de distribuidor completamente GRATIS, y cada adicional al plan contador contará con un 30% de descuento o comisión que se podrá cobrar a fin de mes.`;
+
   // Live Calculator States
   const [clientName, setClientName] = useState<string>("");
   const [clientRuc, setClientRuc] = useState<string>("");
@@ -636,6 +647,12 @@ export default function App() {
   const [payDirectMonths, setPayDirectMonths] = useState<number>(3);
   const [payDirectInterestPct, setPayDirectInterestPct] = useState<number>(0);
 
+  const [payAbonoEnabled, setPayAbonoEnabled] = useState<boolean>(false);
+  const [payAbonoMode, setPayAbonoMode] = useState<"pct" | "value">("pct");
+  const [payAbonoPct, setPayAbonoPct] = useState<number>(0);
+  const [payAbonoValue, setPayAbonoValue] = useState<number>(0);
+  const [payAbonoMonths, setPayAbonoMonths] = useState<number>(3);
+
   const togglePayCardOption = (brand: string) => {
     setPayCardOptions(prev =>
       prev.includes(brand) ? prev.filter(b => b !== brand) : [...prev, brand]
@@ -669,6 +686,18 @@ export default function App() {
   useEffect(() => {
     setCustomPlanPrice(null);
   }, [selectedPlanName, billingCycle, tipoPlan]);
+
+  // Auto-update Notas o Condiciones Especiales when PLAN CONTADOR FULL X10 is chosen in Simulador
+  useEffect(() => {
+    if (selectedPlanName === "PLAN CONTADOR FULL X10") {
+      setClientNotes(CONTADOR_FULL_X10_NOTES);
+    } else if (clientNotes === CONTADOR_FULL_X10_NOTES) {
+      const hasContadorFullInList = selectedProposalPlans.some(p => p.nombre === "PLAN CONTADOR FULL X10");
+      if (!hasContadorFullInList) {
+        setClientNotes(DEFAULT_CLIENT_NOTES);
+      }
+    }
+  }, [selectedPlanName, tipoPlan, selectedProposalPlans]);
 
   const activePlanList = PLANES_DATA[tipoPlan] || [];
   const viewedPlanObj = (selectedPlanName && activePlanList.find(p => p.nombre === selectedPlanName)) || activePlanList[0] || null;
@@ -860,7 +889,17 @@ export default function App() {
   const directInterestAmount = grandTotal * (payDirectInterestPct / 100);
   const directTotalWithInterest = grandTotal + directInterestAmount;
   const directMonthlyInstallment = payDirectMonths > 0 ? directTotalWithInterest / payDirectMonths : directTotalWithInterest;
-  const hasAnyPaymentMethod = payCashEnabled || payCardEnabled || payDirectEnabled;
+
+  const abonoEffectiveValue = payAbonoMode === "pct"
+    ? grandTotal * (payAbonoPct / 100)
+    : payAbonoValue;
+  const abonoEffectivePct = payAbonoMode === "pct"
+    ? payAbonoPct
+    : (grandTotal > 0 ? (payAbonoValue / grandTotal) * 100 : 0);
+  const abonoRemaining = Math.max(0, grandTotal - abonoEffectiveValue);
+  const abonoMonthlyInstallment = payAbonoMonths > 0 ? abonoRemaining / payAbonoMonths : abonoRemaining;
+
+  const hasAnyPaymentMethod = payCashEnabled || payCardEnabled || payDirectEnabled || payAbonoEnabled;
 
   // Handle Addon Management
   const handleAddAddon = (addonName: string, price: number) => {
@@ -1009,6 +1048,10 @@ export default function App() {
       }
       if (payDirectEnabled) {
         text += `* Crédito Directo (${payDirectMonths} ${payDirectMonths === 1 ? "mes" : "meses"}): ${payDirectMonths} ${payDirectMonths === 1 ? "cuota" : "cuotas"} de $${directMonthlyInstallment.toFixed(2)} USD — Total: $${directTotalWithInterest.toFixed(2)} USD${payDirectInterestPct > 0 ? ` (Interés extra: ${payDirectInterestPct}%)` : ""}\n`;
+      }
+      if (payAbonoEnabled) {
+        const pctLabel = abonoEffectivePct > 0 ? ` (${abonoEffectivePct % 1 === 0 ? abonoEffectivePct.toFixed(0) : abonoEffectivePct.toFixed(1)}%)` : "";
+        text += `* Abono inicial${pctLabel}: $${abonoEffectiveValue.toFixed(2)} USD — Saldo restante: $${abonoRemaining.toFixed(2)} USD en ${payAbonoMonths} ${payAbonoMonths === 1 ? "mes adicional" : "meses adicionales"} de $${abonoMonthlyInstallment.toFixed(2)} USD/mes\n`;
       }
     }
 
@@ -2416,6 +2459,14 @@ export default function App() {
       const pdfDirectInterest = pdfGrandTotal * (payDirectInterestPct / 100);
       const pdfDirectTotal = pdfGrandTotal + pdfDirectInterest;
       const pdfDirectQuota = payDirectMonths > 0 ? pdfDirectTotal / payDirectMonths : pdfDirectTotal;
+      const pdfAbonoVal = payAbonoMode === "pct"
+        ? pdfGrandTotal * (payAbonoPct / 100)
+        : payAbonoValue;
+      const pdfAbonoPct = payAbonoMode === "pct"
+        ? payAbonoPct
+        : (pdfGrandTotal > 0 ? (payAbonoValue / pdfGrandTotal) * 100 : 0);
+      const pdfAbonoRemaining = Math.max(0, pdfGrandTotal - pdfAbonoVal);
+      const pdfAbonoQuota = payAbonoMonths > 0 ? pdfAbonoRemaining / payAbonoMonths : pdfAbonoRemaining;
 
       const paymentRows: Array<{ title: string; detail: string; amount: string }> = [];
       if (payCashEnabled) {
@@ -2441,12 +2492,20 @@ export default function App() {
           amount: `$${pdfDirectTotal.toFixed(2)} USD`
         });
       }
+      if (payAbonoEnabled) {
+        const pctStr = pdfAbonoPct > 0 ? ` (${pdfAbonoPct % 1 === 0 ? pdfAbonoPct.toFixed(0) : pdfAbonoPct.toFixed(1)}%)` : "";
+        paymentRows.push({
+          title: `ABONO${pctStr} + ${payAbonoMonths} ${payAbonoMonths === 1 ? "MES ADICIONAL" : "MESES ADICIONALES"}`,
+          detail: `Abono inicial: $${pdfAbonoVal.toFixed(2)} USD • Saldo: $${pdfAbonoRemaining.toFixed(2)} USD en ${payAbonoMonths} ${payAbonoMonths === 1 ? "cuota" : "cuotas"} de $${pdfAbonoQuota.toFixed(2)} USD`,
+          amount: `$${pdfAbonoQuota.toFixed(2)}/mes`
+        });
+      }
 
       const payHeaderH = 6;
-      const payRowH = 8.2;
+      const payRowH = paymentRows.length >= 4 ? 7.4 : 8.2;
       const payBoxH = payHeaderH + paymentRows.length * payRowH;
 
-      if (nextY + payBoxH <= 238) {
+      if (nextY + payBoxH <= 239.5) {
         const fullW = PAGE_W - 2 * MX;
         pdf.setFillColor(255, 255, 255);
         pdf.setDrawColor(...C_PRIMARY);
@@ -2461,6 +2520,9 @@ export default function App() {
         pdf.text("FORMAS DE PAGO", MX + 4, nextY + 4.2);
 
         let pRowY = nextY + payHeaderH;
+        const titleOffsetY = payRowH >= 8 ? 3.4 : 3.0;
+        const detailOffsetY = payRowH >= 8 ? 6.8 : 6.1;
+        const amountOffsetY = payRowH >= 8 ? 5.2 : 4.7;
         paymentRows.forEach((pRow, pIdx) => {
           if (pIdx % 2 === 1) {
             pdf.setFillColor(...C_LIGHT_ROW);
@@ -2475,19 +2537,19 @@ export default function App() {
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(7.5);
           pdf.setTextColor(...C_PRIMARY);
-          pdf.text(pRow.title, MX + 3.5, pRowY + 3.4);
+          pdf.text(pRow.title, MX + 3.5, pRowY + titleOffsetY);
 
           pdf.setFont("helvetica", "normal");
           pdf.setFontSize(6.8);
           pdf.setTextColor(71, 85, 105);
           const maxDetailW = fullW - 42;
           const detailLines = pdf.splitTextToSize(pRow.detail, maxDetailW);
-          pdf.text(detailLines[0] || pRow.detail, MX + 3.5, pRowY + 6.8);
+          pdf.text(detailLines[0] || pRow.detail, MX + 3.5, pRowY + detailOffsetY);
 
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(8.5);
           pdf.setTextColor(...C_DARK_TEXT);
-          pdf.text(pRow.amount, PAGE_W - MX - 3.5, pRowY + 5.2, { align: "right" });
+          pdf.text(pRow.amount, PAGE_W - MX - 3.5, pRowY + amountOffsetY, { align: "right" });
 
           pRowY += payRowH;
         });
@@ -4464,7 +4526,7 @@ export default function App() {
                     Formas de Pago
                   </h4>
                   <span className="text-[10px] text-slate-500 font-medium">
-                    Elige 1, 2 o las 3 opciones
+                    Elige 1 o varias opciones
                   </span>
                 </div>
 
@@ -4679,6 +4741,128 @@ export default function App() {
                                 Interés extra ({payDirectInterestPct}%): +${directInterestAmount.toFixed(2)}
                               </span>
                             )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Opción 4: Abono */}
+                  <div className={`rounded-xl border transition-all ${payAbonoEnabled ? "bg-white border-[#0B2545] shadow-xs" : "bg-white/70 border-slate-200"}`}>
+                    <label className="flex items-center justify-between gap-3 p-3.5 cursor-pointer">
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={payAbonoEnabled}
+                          onChange={(e) => setPayAbonoEnabled(e.target.checked)}
+                          className="w-4 h-4 accent-[#0B2545] rounded cursor-pointer"
+                        />
+                        <div>
+                          <span className="text-xs font-extrabold text-slate-800 block">Abono</span>
+                          <span className="text-[10px] text-slate-500">Abono inicial (% o valor) + saldo restante dividido en meses adicionales</span>
+                        </div>
+                      </div>
+                      {payAbonoEnabled && (
+                        <span className="text-xs font-black text-[#0B2545]">
+                          ${abonoEffectiveValue.toFixed(2)} + {payAbonoMonths}x ${abonoMonthlyInstallment.toFixed(2)}
+                        </span>
+                      )}
+                    </label>
+
+                    {payAbonoEnabled && (
+                      <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div className="flex flex-col gap-1">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              Porcentaje (%)
+                            </label>
+                            <div className="relative">
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="0.5"
+                                placeholder="Ej: 30"
+                                value={
+                                  payAbonoMode === "pct"
+                                    ? (payAbonoPct === 0 ? "" : payAbonoPct)
+                                    : (abonoEffectivePct === 0 ? "" : Number(abonoEffectivePct.toFixed(2)))
+                                }
+                                onChange={(e) => {
+                                  const raw = parseFloat(e.target.value);
+                                  const pct = isNaN(raw) ? 0 : Math.min(100, Math.max(0, raw));
+                                  setPayAbonoMode("pct");
+                                  setPayAbonoPct(pct);
+                                  setPayAbonoValue(Number((grandTotal * (pct / 100)).toFixed(2)));
+                                }}
+                                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 pr-7 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0B2545]"
+                              />
+                              <span className="absolute right-2.5 top-1.5 text-xs font-bold text-slate-400">%</span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col gap-1">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              Valor Abono ($)
+                            </label>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1.5 text-xs font-bold text-slate-400">$</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="Ej: 250.00"
+                                value={
+                                  payAbonoMode === "value"
+                                    ? (payAbonoValue === 0 ? "" : payAbonoValue)
+                                    : (abonoEffectiveValue === 0 ? "" : Number(abonoEffectiveValue.toFixed(2)))
+                                }
+                                onChange={(e) => {
+                                  const raw = parseFloat(e.target.value);
+                                  const val = isNaN(raw) ? 0 : Math.max(0, raw);
+                                  setPayAbonoMode("value");
+                                  setPayAbonoValue(val);
+                                  setPayAbonoPct(grandTotal > 0 ? Number(Math.min(100, (val / grandTotal) * 100).toFixed(2)) : 0);
+                                }}
+                                className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-6 pr-3 py-1.5 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0B2545]"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col gap-1">
+                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              Meses Adicionales
+                            </label>
+                            <select
+                              value={payAbonoMonths}
+                              onChange={(e) => setPayAbonoMonths(Number(e.target.value))}
+                              className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none focus:border-[#0B2545] cursor-pointer"
+                            >
+                              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                                <option key={m} value={m}>
+                                  {m} {m === 1 ? "mes" : "meses"}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block">
+                              Cuota Mensual Restante ({payAbonoMonths} {payAbonoMonths === 1 ? "mes adicional" : "meses adicionales"})
+                            </span>
+                            <span className="text-base font-black text-[#0B2545]">
+                              ${abonoMonthlyInstallment.toFixed(2)} USD / mes
+                            </span>
+                          </div>
+                          <div className="sm:text-right text-[11px]">
+                            <span className="text-slate-600 font-semibold block">
+                              Abono ({abonoEffectivePct % 1 === 0 ? abonoEffectivePct.toFixed(0) : abonoEffectivePct.toFixed(1)}%): <strong className="text-slate-900">${abonoEffectiveValue.toFixed(2)} USD</strong>
+                            </span>
+                            <span className="text-[10px] text-amber-800 font-bold">
+                              Diferencia a diferir: ${abonoRemaining.toFixed(2)} USD
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -5445,6 +5629,19 @@ export default function App() {
                             </div>
                             <div className="text-[10px] text-slate-500 mt-0.5">
                               Total financiado: ${directTotalWithInterest.toFixed(2)} USD{payDirectInterestPct > 0 ? ` (+${payDirectInterestPct}% interés)` : ""}
+                            </div>
+                          </div>
+                        )}
+                        {payAbonoEnabled && (
+                          <div className="bg-white p-2.5 rounded-lg border border-slate-200 text-[11px]">
+                            <div className="flex justify-between items-center font-bold text-slate-800">
+                              <span>
+                                • Abono{abonoEffectivePct > 0 ? ` (${abonoEffectivePct % 1 === 0 ? abonoEffectivePct.toFixed(0) : abonoEffectivePct.toFixed(1)}%)` : ""}: ${abonoEffectiveValue.toFixed(2)}
+                              </span>
+                              <span className="text-[#0B2545] font-black">{payAbonoMonths}x ${abonoMonthlyInstallment.toFixed(2)}/mes</span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-0.5">
+                              Saldo restante: ${abonoRemaining.toFixed(2)} USD en {payAbonoMonths} {payAbonoMonths === 1 ? "mes adicional" : "meses adicionales"}
                             </div>
                           </div>
                         )}
