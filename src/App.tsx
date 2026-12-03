@@ -672,7 +672,7 @@ export default function App() {
     if (!voucherItem) {
       voucherItem = tipoPlan === "contador" ? "No incluye comprobantes" : "Comprobantes Ilimitados";
     }
-    const companyItem = modulosList.find(m => /empresa/i.test(m)) || "";
+    const companyItem = modulosList.find(m => /empresa/i.test(m) && !/comprobante/i.test(m)) || "";
     
     return {
       usuarios: userItem,
@@ -1718,7 +1718,7 @@ export default function App() {
       pdf.setFontSize(6.2);
       pdf.setTextColor(30, 41, 59);
       const compLabel = categoryKey === "contador" 
-        ? (p.tier === "contador_tax" ? "Tax Ilimitado SRI" : "Opcional / SRI") 
+        ? (p.tier === "contador_tax" ? "Tax Ilimitado SRI" : (p.comprobantes || "Opcional / SRI")) 
         : (metrics.comprobantes || (p.comprobantes || "Ilimitados"));
       pdf.text(compLabel, cX_Comp, currentTrY + 6);
 
@@ -1965,7 +1965,17 @@ export default function App() {
     drawMetaItem("Planes Seleccionados: ", planNameText, colLeftX, dy);
     dy += 7;
 
-    let metrics = viewedPlanObj ? extractQuickMetrics(viewedPlanObj.modulos) : { comprobantes: "Ilimitados", usuarios: "Ilimitados", empresas: "" };
+    let primaryPlanObj: Plan | null = viewedPlanObj;
+    if (selectedProposalPlans.length > 0) {
+      const firstSelected = selectedProposalPlans[0];
+      const foundInCat = (PLANES_DATA[firstSelected.tipoPlan] || []).find(
+        item => item.nombre.toLowerCase() === firstSelected.nombre.toLowerCase()
+      );
+      if (foundInCat) {
+        primaryPlanObj = foundInCat;
+      }
+    }
+    let metrics = primaryPlanObj ? extractQuickMetrics(primaryPlanObj.modulos) : { comprobantes: "Ilimitados", usuarios: "Ilimitados", empresas: "" };
     if (hasPromoEmprendeSig && selectedProposalPlans.length === 0) {
       metrics = { comprobantes: "70 Comprobantes al año", usuarios: "1 Usuario", empresas: "" };
     }
@@ -2009,13 +2019,44 @@ export default function App() {
     });
     tableY += 7;
 
+    // Effective plans for PDF table (also supports PLAN CONTADOR FULL X10 when selected directly in Simulador)
+    const fallbackFullX10Plan =
+      selectedProposalPlans.length === 0 &&
+      !hasPromoEmprendeSig &&
+      viewedPlanObj?.tier === "contador_full_x10"
+        ? [{
+            id: "fallback-full-x10",
+            tipoPlan: "contador" as const,
+            nombre: viewedPlanObj.nombre,
+            precioBase: viewedPlanObj.precio,
+            precioPersonalizado: customPlanPrice,
+            cantidad: calcQuantity || 1,
+            billingCycle,
+            cycleLabel: "/anual"
+          }]
+        : [];
+    const pdfProposalPlans = selectedProposalPlans.length > 0 ? selectedProposalPlans : fallbackFullX10Plan;
+
+    const pdfPlanSubtotal = pdfProposalPlans.reduce((sum, item) => {
+      const uPrice = item.precioPersonalizado !== null ? item.precioPersonalizado : item.precioBase;
+      return sum + (uPrice * item.cantidad);
+    }, 0);
+    const pdfPlanDiscountAmount = pdfPlanSubtotal * (planDiscountPct / 100);
+    const pdfPlanNetTotal = pdfPlanSubtotal - pdfPlanDiscountAmount;
+    const pdfPreTaxTotal = pdfPlanNetTotal + addonsNetTotal + signaturesSubtotal;
+    const pdfTaxAmount = (pdfPlanNetTotal + addonsTaxable) * 0.15;
+    const pdfGrandTotal = pdfPreTaxTotal + pdfTaxAmount;
+
     // Print active proposal plans
-    if (selectedProposalPlans.length > 0) {
-      selectedProposalPlans.forEach((p, idx) => {
+    if (pdfProposalPlans.length > 0) {
+      pdfProposalPlans.forEach((p, idx) => {
         let cellX = MX;
         const unitPrice = p.precioPersonalizado !== null ? p.precioPersonalizado : p.precioBase;
+        const planPrefix = p.nombre.toUpperCase().startsWith("PLAN ") ? "" : "PLAN ";
+        const isFullX10 = p.nombre.toUpperCase().includes("FULL X10");
+        const rowH = isFullX10 ? 11.5 : 7.5;
         const cells = [
-          { text: `PLAN ${p.nombre.toUpperCase()} (${p.tipoPlan.toUpperCase()})`, align: "left" },
+          { text: `${planPrefix}${p.nombre.toUpperCase()} (${p.tipoPlan.toUpperCase()})`, align: "left" },
           { text: String(p.cantidad), align: "center" },
           { text: `$${unitPrice.toFixed(2)}`, align: "center" }
         ];
@@ -2025,17 +2066,25 @@ export default function App() {
           pdf.setDrawColor(...C_GRID_BORDER);
           pdf.setLineWidth(0.2);
           const cw = colWidths[cellIdx];
-          pdf.rect(cellX, tableY, cw, 7.5, "FD");
+          pdf.rect(cellX, tableY, cw, rowH, "FD");
 
           pdf.setTextColor(...C_DARK_TEXT);
           pdf.setFont("helvetica", cellIdx === 0 ? "bold" : "normal");
           const textW = pdf.getTextWidth(cell.text);
           pdf.setFontSize(cellIdx === 0 && textW > cw - 4 ? 7 : 8);
           const tX = cell.align === "right" ? cellX + cw - 2.5 : cell.align === "center" ? cellX + cw / 2 : cellX + 3;
-          pdf.text(cell.text, tX, tableY + 4.8, { align: cell.align as "left" | "center" | "right" });
+          const textY = isFullX10 && cellIdx === 0 ? tableY + 4.4 : tableY + (rowH / 2) + 1.1;
+          pdf.text(cell.text, tX, textY, { align: cell.align as "left" | "center" | "right" });
+
+          if (isFullX10 && cellIdx === 0) {
+            pdf.setFont("helvetica", "normal");
+            pdf.setFontSize(6.5);
+            pdf.setTextColor(71, 85, 105);
+            pdf.text("10 Empresas | 20 Usuarios | 2000 Comprobantes x empresa", cellX + 3, tableY + 8.9, { align: "left" });
+          }
           cellX += cw;
         });
-        tableY += 7.5;
+        tableY += rowH;
       });
 
       // Plan discount row if applicable
@@ -2044,7 +2093,7 @@ export default function App() {
         const discountCells = [
           `DESCUENTO ESPECIAL PLAN BASE (${planDiscountPct}%)`,
           "",
-          `-$${planDiscountAmount.toFixed(2)}`
+          `-$${pdfPlanDiscountAmount.toFixed(2)}`
         ];
         discountCells.forEach((text, cellIdx) => {
           pdf.setFillColor(254, 242, 242); // soft red bg
@@ -2173,9 +2222,9 @@ export default function App() {
       boxLineY += 5.5;
     };
 
-    if (planSubtotal > 0) {
-      drawBoxLine("Subtotal Plan:", `$${planSubtotal.toFixed(2)}`);
-      if (planDiscountPct > 0) drawBoxLine(`Desc. Plan (${planDiscountPct}%):`, `-$${planDiscountAmount.toFixed(2)}`);
+    if (pdfPlanSubtotal > 0) {
+      drawBoxLine("Subtotal Plan:", `$${pdfPlanSubtotal.toFixed(2)}`);
+      if (planDiscountPct > 0) drawBoxLine(`Desc. Plan (${planDiscountPct}%):`, `-$${pdfPlanDiscountAmount.toFixed(2)}`);
     }
     
     if (selectedAddons.length > 0) {
@@ -2191,8 +2240,8 @@ export default function App() {
     pdf.line(boxX + 2, boxLineY - 2, boxX + boxW - 2, boxLineY - 2);
     boxLineY += 1.5;
 
-    drawBoxLine("Subtotal Neto:", `$${preTaxTotal.toFixed(2)}`);
-    drawBoxLine("IVA (15%):", `$${taxAmount.toFixed(2)}`);
+    drawBoxLine("Subtotal Neto:", `$${pdfPreTaxTotal.toFixed(2)}`);
+    drawBoxLine("IVA (15%):", `$${pdfTaxAmount.toFixed(2)}`);
     
     pdf.setDrawColor(...C_PRIMARY);
     pdf.setLineWidth(0.4);
@@ -2210,7 +2259,7 @@ export default function App() {
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(11);
     pdf.setTextColor(...C_BANNER_PRICE);
-    pdf.text(`$${grandTotal.toFixed(2)}`, boxX + boxW - 4, tableY - 4, { align: "right" });
+    pdf.text(`$${pdfGrandTotal.toFixed(2)}`, boxX + boxW - 4, tableY - 4, { align: "right" });
 
     // 6. Client Notes block if present
     let nextY = tableY + 11;
