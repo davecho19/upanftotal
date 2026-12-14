@@ -40,5 +40,13 @@ export const CONTADOR_ARTES: ContadorArteItem[] = [
     imageUrl: "/artes/Plan-Contador-Ilimitado.png",
     downloadFileName: "Plan-Contador-Ilimitado.png",
   },
+  {
+    id: "plan_contador_full_x10",
+    title: "Plan Contador Full x 10 Empresas",
+    shortTitle: "Full x 10...",
+    badge: "ARTE OFICIAL",
+    imageUrl: "/assets/aistudio/PLAN_CONTADOR_10_EMPERESAS_POR_APROBAR_6f7db681.jpg",
+    downloadFileName: "Plan-Contador-Full-X10.jpg",
+  },
 ];
 

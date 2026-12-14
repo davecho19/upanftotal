@@ -192,6 +192,14 @@ export const PLAN_ARTES_MAP: Record<string, PlanArteItem> = {
     downloadFileName: "COM FUN LIMITADO.png",
     imageUrl: arteComFunIlimitado,
     precio: "Consultar",
+  },
+  "PLAN CONTADOR FULL X10": {
+    planKey: "PLAN CONTADOR FULL X10",
+    planName: "Plan Contador Full X10",
+    officialTitle: "Plan Contador Full x 10 Empresas UpConta",
+    downloadFileName: "Plan-Contador-Full-X10.jpg",
+    imageUrl: "/assets/aistudio/PLAN_CONTADOR_10_EMPERESAS_POR_APROBAR_6f7db681.jpg",
+    precio: "$799 + IVA",
   }
 };
 
@@ -222,6 +230,7 @@ export function getPlanArte(planName?: string | null): PlanArteItem | null {
   if (upper.includes("ULTRA")) return PLAN_ARTES_MAP["UP ULTRA"];
 
   // Contador Matching
+  if (upper.includes("FULL X10") || upper.includes("FULL 10")) return PLAN_ARTES_MAP["PLAN CONTADOR FULL X10"];
   if (upper.includes("COM FUN")) return PLAN_ARTES_MAP["COM FUN LIMITADO"];
   if (upper.includes("TAX")) return PLAN_ARTES_MAP["TAX ILIMITADOS"];
   if (upper.includes("CONTADOR ILIMITADO")) return PLAN_ARTES_MAP["CONTADOR ILIMITADO"];

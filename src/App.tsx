@@ -3607,9 +3607,9 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
             {planSubTab === "catalogo" && (
               <>
 
-        {/* 4 Artes Oficiales para Plan Contador (Misma estructura visual que Imagen 2 adjunta) */}
+        {/* Artes Oficiales para Plan Contador */}
         {tipoPlan === "contador" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mb-6">
             {CONTADOR_ARTES.map((arte) => (
               <div
                 key={arte.id}
