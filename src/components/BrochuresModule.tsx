@@ -73,6 +73,12 @@ const BROCHURES_DATA: BrochureItem[] = [
   // 3. Contador
   {
     categoria: "Contador",
+    nombre: "Ficha Técnica Plan Contador x 10 Empresas.pdf",
+    archivo: "Ficha_Tecnica_Plan_Contador_x10_Empresas_63c3a94e.pdf",
+    ruta: "/assets/aistudio/Ficha_Tecnica_Plan_Contador_x10_Empresas_63c3a94e.pdf"
+  },
+  {
+    categoria: "Contador",
     nombre: "Arte Plan Contador Full x 10 Empresas.jpg",
     archivo: "PLAN_CONTADOR_10_EMPERESAS_POR_APROBAR_6f7db681.jpg",
     ruta: "/assets/aistudio/PLAN_CONTADOR_10_EMPERESAS_POR_APROBAR_6f7db681.jpg"

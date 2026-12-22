@@ -54,7 +54,8 @@ import {
   Youtube,
   Eye,
   X,
-  RefreshCw
+  RefreshCw,
+  Calendar
 } from "lucide-react";
 import { syncAllGoogleSheetsData } from "./utils/partnersStorage";
 import { motion, AnimatePresence } from "motion/react";
@@ -80,6 +81,7 @@ import { DynamicBrandLogo, UpContaLogo, AnfLogo, CoBrandLogo } from "./component
 import { VentasModule } from "./components/VentasModule";
 import { ContadorModule } from "./components/ContadorModule";
 import { DashboardModule } from "./components/DashboardModule";
+import DashboardAniosModule from "./components/DashboardAniosModule";
 import { RallyModule } from "./components/RallyModule";
 import { LinksModule } from "./components/LinksModule";
 import { MensajesModule } from "./components/MensajesModule";
@@ -92,15 +94,12 @@ import { CONTADOR_ARTES } from "./utils/contadorArtes";
 import { DEFAULT_UPCONTA_LOGO, getUpContaLogoPngDataUrl, downloadArteImage } from "./utils/logoHelper";
 
 export default function App() {
-  // Access control state for multi-company division:
-  // - "180890": UpConta + pestaña de reporte
-  // - "170622": UpConta SIN pestaña de reporte
-  // - "1998": Firmas ANF + pestaña de reporte
-  // - "123456" (o "070926"): Firmas ANF SIN pestaña de reporte
-  // - "0000" (or alias "D180890S"): Perfil Gerencial (solo se vera el dashboard nada mas)
+  // Access control state:
+  // - "180890": Acceso Total (UpConta + Firmas ANF + Dashboard + Dashboard Años + Explorador + Reportes)
+  // - "170622": UpConta SIN Dashboard, SIN Explorador y SIN Firmas/Reportes
   // - null: Bloqueado (Home Lock Screen)
-  const [accessProfile, setAccessProfile] = useState<"180890" | "170622" | "1998" | "123456" | "0000" | null>(null);
-  const [accessCodeInput, setAccessCodeInput] = useState<string>("" );
+  const [accessProfile, setAccessProfile] = useState<"180890" | "170622" | null>(null);
+  const [accessCodeInput, setAccessCodeInput] = useState<string>("");
   const [codeErrorMsg, setCodeErrorMsg] = useState<string>("");
 
   const isUnlocked = accessProfile !== null;
@@ -114,18 +113,6 @@ export default function App() {
     } else if (raw === "170622") {
       setAccessProfile("170622");
       setActiveTab("plan");
-      return true;
-    } else if (raw === "1998") {
-      setAccessProfile("1998");
-      setActiveTab("firmas");
-      return true;
-    } else if (raw === "123456" || raw === "070926") {
-      setAccessProfile("123456");
-      setActiveTab("firmas");
-      return true;
-    } else if (raw === "0000" || raw.toUpperCase() === "D180890S") {
-      setAccessProfile("0000");
-      setActiveTab("dashboard");
       return true;
     }
     return false;
@@ -148,51 +135,31 @@ export default function App() {
     setCodeErrorMsg("");
   };
 
-  // Main Tab State: "plan", "brochures", "explorador", "simulador", "firmas", "cuentas", "ventas", "contador", "dashboard", "rally", "links", "mensajes", "reporte_firmas", "reporte_upconta"
-  const [activeTab, setActiveTab] = useState<"plan" | "brochures" | "explorador" | "simulador" | "firmas" | "cuentas" | "ventas" | "contador" | "dashboard" | "rally" | "links" | "mensajes" | "reporte_firmas" | "reporte_upconta">("plan");
+  // Main Tab State: "plan", "brochures", "explorador", "simulador", "firmas", "cuentas", "ventas", "contador", "dashboard", "dashboard_anios", "rally", "links", "mensajes", "reporte_firmas", "reporte_upconta"
+  const [activeTab, setActiveTab] = useState<"plan" | "brochures" | "explorador" | "simulador" | "firmas" | "cuentas" | "ventas" | "contador" | "dashboard" | "dashboard_anios" | "rally" | "links" | "mensajes" | "reporte_firmas" | "reporte_upconta">("plan");
 
   // Sub-menú de la pestaña Plan ("catalogo" | "cuentas")
   const [planSubTab, setPlanSubTab] = useState<"catalogo" | "cuentas">("catalogo");
 
+  const allowedTabs: string[] =
+    accessProfile === "180890"
+      ? ["plan", "brochures", "explorador", "dashboard", "simulador", "contador", "ventas", "links", "mensajes", "rally"]
+      : accessProfile === "170622"
+      ? ["plan", "brochures", "cuentas", "simulador", "contador", "ventas", "links", "mensajes", "rally"]
+      : [];
+
   // Keep active tab safe based on accessProfile
   useEffect(() => {
-    if (accessProfile === "180890") {
-      const allowed = ["plan", "brochures", "cuentas", "explorador", "dashboard", "simulador", "contador", "ventas", "links", "mensajes", "reporte_upconta", "rally"];
-      if (!allowed.includes(activeTab)) {
-        setActiveTab("plan");
-      }
-    } else if (accessProfile === "170622") {
-      // 170622 no tiene pestaña reporte
-      const allowed = ["plan", "brochures", "cuentas", "explorador", "dashboard", "simulador", "contador", "ventas", "links", "mensajes", "rally"];
-      if (!allowed.includes(activeTab)) {
-        setActiveTab("plan");
-      }
-    } else if (accessProfile === "1998") {
-      const allowed = ["firmas", "cuentas", "dashboard", "ventas", "reporte_firmas"];
-      if (!allowed.includes(activeTab)) {
-        setActiveTab("firmas");
-      }
-    } else if (accessProfile === "123456") {
-      // 123456 no tiene pestaña reporte
-      const allowed = ["firmas", "cuentas", "dashboard", "ventas"];
-      if (!allowed.includes(activeTab)) {
-        setActiveTab("firmas");
-      }
-    } else if (accessProfile === "0000") {
-      // En el perfil gerencial 0000 solo se vera el dashboard nada mas
-      if (activeTab !== "dashboard") {
-        setActiveTab("dashboard");
-      }
+    if (accessProfile && !allowedTabs.includes(activeTab)) {
+      setActiveTab("plan");
     }
   }, [accessProfile, activeTab]);
 
-  const companyMode: "all" | "upconta" | "firmas" | "locked" = 
-    accessProfile === "180890" || accessProfile === "170622"
-      ? "upconta"
-      : accessProfile === "1998" || accessProfile === "123456"
-      ? "firmas"
-      : accessProfile === "0000"
+  const companyMode: "all" | "upconta" | "firmas" | "locked" =
+    accessProfile === "180890"
       ? "all"
+      : accessProfile === "170622"
+      ? "upconta"
       : "locked";
 
   // Category tab state
@@ -2931,30 +2898,14 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
               <div className="hidden sm:block">
                 <div className="flex items-center gap-1.5">
                   <span className={`h-2 w-2 rounded-full animate-pulse ${
-                    accessProfile === "1998" || accessProfile === "070926" || accessProfile === "123456" || activeTab === "firmas" ? "bg-amber-500" : "bg-orange-500"
+                    activeTab === "firmas" || activeTab === "reporte_firmas" ? "bg-amber-500" : "bg-orange-500"
                   }`}></span>
                   <span className="uppercase tracking-widest text-[9.5px] font-black text-[#0B2545]">
-                    {accessProfile === "1998" || accessProfile === "070926" || accessProfile === "123456"
-                      ? (activeTab === "firmas"
-                          ? "Firmas Electrónicas.ec by: anf"
-                          : activeTab === "cuentas"
-                          ? "Cuenta Bancaria Oficial ANFAC Ecuador"
-                          : activeTab === "dashboard"
-                          ? "Dashboard Métricas Firmas ANF"
-                          : activeTab === "ventas"
-                          ? "Ventas Firmas Electrónicas (ANF AC)"
-                          : activeTab === "reporte_firmas"
-                          ? "Reporte Comercial Firmas Electrónicas (ANF AC)"
-                          : "Firmas Electrónicas ANFAC")
-                      : accessProfile === "180890" || accessProfile === "170622"
+                    {accessProfile === "170622"
                       ? (activeTab === "cuentas"
                           ? "Cuenta Bancaria Oficial UpConta S.A.S."
-                          : activeTab === "dashboard"
-                          ? "Dashboard Comercial UpConta"
                           : activeTab === "ventas"
                           ? "Registro de Ventas UpConta S.A.S."
-                          : activeTab === "reporte_upconta"
-                          ? "Reporte Comercial UpConta Ecuador"
                           : activeTab === "simulador"
                           ? "Cotizador Empresarial UpConta"
                           : activeTab === "contador"
@@ -2968,6 +2919,8 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
                           : "Plataforma Empresarial UpConta")
                       : (activeTab === "dashboard"
                           ? "Dashboard General Consolidado (UpConta & ANF)"
+                          : activeTab === "dashboard_anios"
+                          ? "Dashboard Años — Comparativo 2025 vs 2026"
                           : activeTab === "reporte_upconta"
                           ? "Reporte Comercial UpConta Ecuador"
                           : activeTab === "reporte_firmas"
@@ -2990,23 +2943,11 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
                           ? "Tutoriales & Enlaces UpConta"
                           : activeTab === "mensajes"
                           ? "Respuestas Rápidas Comerciales"
-                          : "Dashboard General Consolidado UpConta & ANF")}
+                          : "Plataforma Integral UpConta & ANF")}
                   </span>
                 </div>
                 <h1 className="text-xs font-bold tracking-tight text-slate-600 mt-0.5">
-                  {accessProfile === "1998" || accessProfile === "070926" || accessProfile === "123456"
-                    ? (activeTab === "firmas"
-                        ? "Certificación Digital & Firmas SRI"
-                        : activeTab === "cuentas"
-                        ? "Datos Oficiales para Depósito o Transferencia"
-                        : activeTab === "dashboard"
-                        ? "Métricas Estadísticas & Comisiones Firmas"
-                        : activeTab === "ventas"
-                        ? "Registro Oficial de Ventas Firmas"
-                        : activeTab === "reporte_firmas"
-                        ? "Presentación Ejecutiva y Embudo Comercial ANF AC"
-                        : "Certificación Digital & Firmas SRI")
-                    : activeTab === "firmas"
+                  {activeTab === "firmas"
                     ? "Certificación Digital & Firmas SRI"
                     : activeTab === "cuentas"
                     ? "Datos Oficiales para Depósito o Transferencia"
@@ -3018,6 +2959,8 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
                     ? "Registro Oficial de Ventas"
                     : activeTab === "dashboard"
                     ? "Métricas Estadísticas & Comisiones"
+                    : activeTab === "dashboard_anios"
+                    ? "Análisis Interanual de Ventas Netas UpConta (2025 vs 2026)"
                     : activeTab === "reporte_upconta"
                     ? "Presentación Ejecutiva y Embudo Comercial UpConta"
                     : activeTab === "reporte_firmas"
@@ -3039,20 +2982,15 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
             <div className="flex flex-wrap items-center gap-2 shrink-0 ml-auto">
               {/* Active Profile Badge (Discrete, no raw codes visible) */}
               <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-black tracking-wide border shadow-2xs">
-                {accessProfile === "180890" || accessProfile === "170622" ? (
+                {accessProfile === "180890" ? (
+                  <span className="bg-blue-100 text-[#0B2545] border border-blue-300 px-2 py-0.5 rounded-lg flex items-center gap-1">
+                    <ShieldCheck className="w-3 h-3 text-blue-600" />
+                    <span>Perfil Total (UpConta & ANF)</span>
+                  </span>
+                ) : accessProfile === "170622" ? (
                   <span className="bg-orange-100 text-orange-800 border border-orange-300 px-2 py-0.5 rounded-lg flex items-center gap-1">
                     <Building2 className="w-3 h-3 text-orange-600" />
                     <span>Perfil UpConta</span>
-                  </span>
-                ) : accessProfile === "1998" || accessProfile === "070926" || accessProfile === "123456" ? (
-                  <span className="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                    <FileCheck className="w-3 h-3 text-amber-600" />
-                    <span>Perfil Firmas ANF</span>
-                  </span>
-                ) : accessProfile === "0000" ? (
-                  <span className="bg-blue-100 text-[#0B2545] border border-blue-300 px-2 py-0.5 rounded-lg flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3 text-blue-600" />
-                    <span>Perfil Gerencial</span>
                   </span>
                 ) : null}
               </div>
@@ -3147,7 +3085,7 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
           {/* Underneath Logo: Tabs Header Multi-Company (NO TELEPROMPTER) */}
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 sm:gap-3 overflow-x-auto scrollbar-none flex-nowrap w-full">
             
-            {/* PROFILE 1: 180890 (UPCONTA) */}
+            {/* ACTIVE PROFILES: 180890 (ACCESO TOTAL) & 170622 (UPCONTA SIN DASHBOARD NI EXPLORADOR) */}
             {(accessProfile === "180890" || accessProfile === "170622") && (
               <>
                 {/* GROUP 1: OPERATIVO */}
@@ -3179,48 +3117,38 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
                     <span>Brochures</span>
                   </button>
 
-                  <button
-                    onClick={() => setActiveTab("explorador")}
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                      activeTab === "explorador"
-                        ? "bg-[#0B2545] text-white shadow-xs font-extrabold"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
-                    }`}
-                  >
-                    <Sliders className="w-3.5 h-3.5 text-purple-400" />
-                    <span>Explorador</span>
-                  </button>
-
-                  {/* Pestaña de Reporte SOLO habilitada para la clave 180890 (no visible en 170622) */}
+                  {/* Módulo exclusivo del perfil 180890: Explorador */}
                   {accessProfile === "180890" && (
                     <button
-                      onClick={() => setActiveTab("reporte_upconta")}
+                      onClick={() => setActiveTab("explorador")}
                       className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                        activeTab === "reporte_upconta"
-                          ? "bg-[#0B2545] text-white shadow-xs font-extrabold border border-orange-400 ring-1 ring-orange-400/50"
-                          : "text-slate-700 hover:text-slate-950 hover:bg-orange-100/70"
+                        activeTab === "explorador"
+                          ? "bg-[#0B2545] text-white shadow-xs font-extrabold"
+                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
                       }`}
                     >
-                      <Building2 className="w-3.5 h-3.5 text-orange-500" />
-                      <span>Reporte</span>
+                      <Sliders className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Explorador</span>
                     </button>
                   )}
                 </div>
 
-                {/* DASHBOARD CENTER BUTTON */}
-                <div className="flex items-center justify-center gap-2 shrink-0 mx-auto px-2">
-                  <button
-                    onClick={() => setActiveTab("dashboard")}
-                    className={`px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black transition-all flex items-center gap-2 cursor-pointer shadow-md border-2 whitespace-nowrap ${
-                      activeTab === "dashboard"
-                        ? "bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-white border-amber-300 ring-2 ring-orange-400/50 scale-[1.03]"
-                        : "bg-gradient-to-r from-[#0B2545] via-[#103460] to-[#0B2545] text-amber-300 hover:text-white border-orange-500/70 hover:border-orange-400 hover:scale-[1.02]"
-                    }`}
-                  >
-                    <BarChart3 className="w-4 h-4 text-orange-400 fill-orange-400" />
-                    <span className="uppercase tracking-wider font-black">Dashboard</span>
-                  </button>
-                </div>
+                {/* DASHBOARD CENTER BUTTON (EXCLUSIVO 180890) */}
+                {accessProfile === "180890" && (
+                  <div className="flex items-center justify-center gap-2 shrink-0 mx-auto px-2">
+                    <button
+                      onClick={() => setActiveTab("dashboard")}
+                      className={`px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black transition-all flex items-center gap-2 cursor-pointer shadow-md border-2 whitespace-nowrap ${
+                        activeTab === "dashboard"
+                          ? "bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-white border-amber-300 ring-2 ring-orange-400/50 scale-[1.03]"
+                          : "bg-gradient-to-r from-[#0B2545] via-[#103460] to-[#0B2545] text-amber-300 hover:text-white border-orange-500/70 hover:border-orange-400 hover:scale-[1.02]"
+                      }`}
+                    >
+                      <BarChart3 className="w-4 h-4 text-orange-400 fill-orange-400" />
+                      <span className="uppercase tracking-wider font-black">Dashboard</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* GROUP 2: HERRAMIENTAS */}
                 <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 shadow-2xs gap-1 shrink-0">
@@ -3285,99 +3213,6 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
                   </button>
                 </div>
               </>
-            )}
-
-            {/* PROFILE 2: 1998 (FIRMAS ANF AC) */}
-            {(accessProfile === "1998" || accessProfile === "070926" || accessProfile === "123456") && (
-              <>
-                {/* GROUP 1: OPERATIVO */}
-                <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-amber-200/80 shadow-2xs gap-1 shrink-0">
-                  <button
-                    onClick={() => setActiveTab("firmas")}
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                      activeTab === "firmas"
-                        ? "bg-[#0B2545] text-white shadow-xs font-extrabold"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
-                    }`}
-                  >
-                    <FileCheck className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Firmas</span>
-                  </button>
-
-                  <button
-                    onClick={() => setActiveTab("cuentas")}
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                      activeTab === "cuentas"
-                        ? "bg-[#0B2545] text-white shadow-xs font-extrabold"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
-                    }`}
-                  >
-                    <Landmark className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Cuentas</span>
-                  </button>
-
-                  {/* Pestaña de Reporte SOLO habilitada para la clave 1998 (no visible en 123456) */}
-                  {accessProfile === "1998" && (
-                    <button
-                      onClick={() => setActiveTab("reporte_firmas")}
-                      className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                        activeTab === "reporte_firmas"
-                          ? "bg-[#0B2545] text-white shadow-xs font-extrabold border border-amber-400 ring-1 ring-amber-400/50"
-                          : "text-slate-700 hover:text-slate-950 hover:bg-amber-100/70"
-                      }`}
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Reporte</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* DASHBOARD CENTER BUTTON */}
-                <div className="flex items-center justify-center gap-2 shrink-0 mx-auto px-2">
-                  <button
-                    onClick={() => setActiveTab("dashboard")}
-                    className={`px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-black transition-all flex items-center gap-2 cursor-pointer shadow-md border-2 whitespace-nowrap ${
-                      activeTab === "dashboard"
-                        ? "bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 text-slate-950 border-amber-300 ring-2 ring-amber-400/50 scale-[1.03]"
-                        : "bg-gradient-to-r from-[#0B2545] via-[#103460] to-[#0B2545] text-amber-300 hover:text-white border-amber-500/70 hover:border-amber-400 hover:scale-[1.02]"
-                    }`}
-                  >
-                    <BarChart3 className="w-4 h-4 text-amber-400 fill-amber-400" />
-                    <span className="uppercase tracking-wider font-black">Dashboard</span>
-                  </button>
-                </div>
-
-                {/* GROUP 2: VENTAS */}
-                <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 shadow-2xs gap-1 shrink-0">
-                  <button
-                    onClick={() => setActiveTab("ventas")}
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                      activeTab === "ventas"
-                        ? "bg-[#0B2545] text-white shadow-xs font-extrabold"
-                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
-                    }`}
-                  >
-                    <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Ventas</span>
-                  </button>
-                </div>
-              </>
-            )}
-
-            {/* PROFILE 3: 0000 (PERFIL GERENCIAL - SOLO SE VERA EL DASHBOARD NADA MAS) */}
-            {accessProfile === "0000" && (
-              <div className="flex items-center justify-center gap-2 shrink-0 mx-auto px-2">
-                <div className="flex items-center bg-slate-100 p-1.5 rounded-2xl border border-blue-200/80 shadow-xs gap-2">
-                  {/* Única pestaña visible: Dashboard */}
-                  <button
-                    onClick={() => setActiveTab("dashboard")}
-                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all flex items-center gap-2 cursor-pointer shadow-xs bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-white border-2 border-amber-300 ring-2 ring-orange-400/50 scale-[1.02]"
-                  >
-                    <BarChart3 className="w-4 h-4 text-amber-200 fill-amber-200" />
-                    <span className="uppercase tracking-wider font-black">Dashboard</span>
-                  </button>
-                </div>
-              </div>
             )}
 
           </div>
@@ -4136,8 +3971,8 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
           </div>
         )}
 
-        {/* ==================================== TABS: EXPLORAR MÓDULOS ==================================== */}
-        {activeTab === "explorador" && (
+        {/* ==================================== TABS: EXPLORAR MÓDULOS (EXCLUSIVO 180890) ==================================== */}
+        {activeTab === "explorador" && accessProfile === "180890" && (
           <div className="space-y-8 animate-fade-in">
             <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-md">
               {/* Directly render the Acceso al Sistema Real mockup full-width */}
@@ -5722,7 +5557,7 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
         )}
 
         {/* ==================================== TABS: FIRMAS ELECTRÓNICAS VIGENTES ==================================== */}
-        {activeTab === "firmas" && (
+        {activeTab === "firmas" && allowedTabs.includes("firmas") && (
           <div className="space-y-6 animate-fade-in">
             {/* Step 1: Select Type of Signature (4 Category Selector Cards) */}
             <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
@@ -6304,14 +6139,14 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
         {/* ========================================================================= */}
         {/* PESTAÑA: CUENTAS BANCARIAS (ANF AC & UPCONTA S.A.S.) */}
         {/* ========================================================================= */}
-        {activeTab === "cuentas" && (
+        {activeTab === "cuentas" && allowedTabs.includes("cuentas") && (
           <div className="space-y-6">
             
             {/* Header Banner for Cuentas Bancarias */}
             <div className="bg-gradient-to-r from-[#0B2545] via-[#003566] to-[#0B2545] text-white p-6 rounded-2xl shadow-md border border-slate-700 space-y-2">
               <div className="flex items-center gap-3">
                 <div className={`p-2.5 rounded-xl font-black shadow-sm ${
-                  companyMode === "upconta" ? "bg-orange-500 text-white" : companyMode === "firmas" ? "bg-amber-400 text-slate-950" : "bg-emerald-500 text-slate-950"
+                  companyMode === "upconta" ? "bg-orange-500 text-white" : "bg-emerald-500 text-slate-950"
                 }`}>
                   <Landmark className="w-6 h-6" />
                 </div>
@@ -6320,16 +6155,12 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
                     <span>
                       {companyMode === "upconta"
                         ? "Cuenta Bancaria Oficial UpConta S.A.S."
-                        : companyMode === "firmas"
-                        ? "Cuenta Bancaria Oficial ANFAC (Firmas Electrónicas.ec)"
                         : "Cuentas Bancarias Oficiales para Depósito o Transferencia"}
                     </span>
                   </h2>
                   <p className="text-xs text-slate-300 font-medium">
                     {companyMode === "upconta"
                       ? "Datos bancarios de Banco Pichincha para el pago de Planes Facturación, ERP Contable y Plan Contador UpConta."
-                      : companyMode === "firmas"
-                      ? "Datos bancarios de Banco Internacional para el pago de Firmas y Certificados Electrónicos."
                       : "Utiliza cualquiera de estas cuentas para realizar el pago de Firmas Electrónicas o Planes UpConta. Copia los datos o la imagen para enviar al cliente por WhatsApp."}
                   </p>
                 </div>
@@ -6339,8 +6170,8 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
             {/* Grid with 2 Cards: ANF AC and UPCONTA S.A.S. */}
             <div className={`grid grid-cols-1 ${companyMode === "all" ? "lg:grid-cols-2" : "max-w-2xl mx-auto"} gap-6 items-stretch`}>
               
-              {/* CARD 1: ANFAC AUTORIDAD DE CERTIFICACIÓN ECUADOR C.A. (Visible for firmas and all) */}
-              {(companyMode === "firmas" || companyMode === "all") && (
+              {/* CARD 1: ANFAC AUTORIDAD DE CERTIFICACIÓN ECUADOR C.A. (Visible for all / 180890) */}
+              {companyMode === "all" && (
                 <div className="bg-white border-2 border-amber-300 rounded-2xl p-6 shadow-sm space-y-5 flex flex-col justify-between relative overflow-hidden">
                 <div className="space-y-4">
                   {/* Card Header with Yellow & Blue theme */}
@@ -6615,12 +6446,15 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
         {/* ==================================== TABS: MENSAJES RÁPIDOS ==================================== */}
         {activeTab === "mensajes" && <MensajesModule />}
 
-        {/* ==================================== TABS: DASHBOARD METRICAS ==================================== */}
-        {activeTab === "dashboard" && <DashboardModule companyMode={companyMode} accessProfile={accessProfile} />}
+        {/* ==================================== TABS: DASHBOARD METRICAS (EXCLUSIVO 180890) ==================================== */}
+        {activeTab === "dashboard" && accessProfile === "180890" && <DashboardModule companyMode={companyMode} accessProfile={accessProfile} />}
+
+        {/* ==================================== TABS: DASHBOARD AÑOS ==================================== */}
+        {activeTab === "dashboard_anios" && allowedTabs.includes("dashboard_anios") && <DashboardAniosModule />}
 
         {/* ==================================== TABS: REPORTES COMERCIALES GERENCIALES ==================================== */}
-        {activeTab === "reporte_upconta" && accessProfile === "180890" && <ReporteGerencialModule empresa="upconta" />}
-        {activeTab === "reporte_firmas" && accessProfile === "1998" && <ReporteGerencialModule empresa="firmas" />}
+        {activeTab === "reporte_upconta" && allowedTabs.includes("reporte_upconta") && <ReporteGerencialModule empresa="upconta" />}
+        {activeTab === "reporte_firmas" && allowedTabs.includes("reporte_firmas") && <ReporteGerencialModule empresa="firmas" />}
 
         {/* ==================================== TABS: RALLY DE VENTAS DAKAR ==================================== */}
         {activeTab === "rally" && <RallyModule companyMode={companyMode} />}
@@ -6716,9 +6550,7 @@ Adicional se entrega como beneficio bajo este plan, la distribución de firmas e
       {/* Footer Branding section */}
       <footer className="max-w-7xl mx-auto px-6 mt-20 pt-8 border-t border-slate-900 text-center text-slate-500 text-xs">
         <p className="font-light leading-relaxed">
-          {accessProfile === "1998" || accessProfile === "070926" || accessProfile === "123456"
-            ? "Firmas Electrónicas.ec by: anf © 2026. Todos los derechos reservados."
-            : accessProfile === "180890" || accessProfile === "170622"
+          {accessProfile === "170622"
             ? "UpConta S.A.S. © 2026. Todos los derechos reservados."
             : "UpConta & Firmas Electrónicas.ec by: anf © 2026. Todos los derechos reservados."}
         </p>

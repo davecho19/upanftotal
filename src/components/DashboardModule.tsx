@@ -258,7 +258,7 @@ const getSpanishMonthLabel = (mStr: string): string => {
 
 export interface DashboardModuleProps {
   companyMode?: "all" | "upconta" | "firmas" | "locked";
-  accessProfile?: string | null;
+  accessProfile?: "180890" | "170622" | null;
 }
 
 const normalizeText = (str: string): string => {
@@ -269,8 +269,8 @@ const normalizeText = (str: string): string => {
     .trim();
 };
 
-export function DashboardModule({ companyMode = "all", accessProfile = null }: DashboardModuleProps) {
-  const isAccess1998 = accessProfile === "1998";
+export function DashboardModule({ companyMode = "all" }: DashboardModuleProps) {
+  const isAccess1998 = false;
   const currentMonthString = getCurrentMonthString();
   const defaultRange = getMonthDateRange(currentMonthString);
 
@@ -1219,17 +1219,17 @@ export function DashboardModule({ companyMode = "all", accessProfile = null }: D
             </div>
             {companyMode === "upconta" && (
               <span className="bg-orange-100 text-orange-800 border border-orange-300 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
-                UpConta (170622)
+                UpConta
               </span>
             )}
             {companyMode === "firmas" && (
               <span className="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
-                {isAccess1998 ? "Firmas ANF & Convenios (1998)" : "Firmas ANF (123456)"}
+                Firmas ANF
               </span>
             )}
             {companyMode === "all" && (
               <span className="bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
-                Super Admin (0000)
+                Acceso Total (UpConta & ANF)
               </span>
             )}
           </div>

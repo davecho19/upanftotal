@@ -230,17 +230,11 @@ interface AdicionalItem {
 
 export interface VentasModuleProps {
   companyMode?: "all" | "upconta" | "firmas" | "locked";
-  accessProfile?: "180890" | "1998" | "070926" | "0000" | "170622" | "123456" | null;
+  accessProfile?: "180890" | "170622" | null;
 }
 
 export function VentasModule({ companyMode, accessProfile }: VentasModuleProps = {}) {
-  const mode =
-    companyMode ||
-    (accessProfile === "180890" || accessProfile === "170622"
-      ? "upconta"
-      : accessProfile === "1998" || accessProfile === "070926" || accessProfile === "123456"
-      ? "firmas"
-      : "all");
+  const mode = companyMode || (accessProfile === "170622" ? "upconta" : "all");
 
   const availableAsesores = useMemo(() => {
     if (mode === "upconta") {
@@ -350,10 +344,8 @@ export function VentasModule({ companyMode, accessProfile }: VentasModuleProps =
     }
   }, [isUpcontaPartnerAllowed, isFirmas, tipoVenta]);
 
-  // Upseling solo permitido en el perfil de firmas con clave 1998 o 123456
-  const isFirmasUpselingAllowed =
-    (mode === "firmas" || companyMode === "firmas") &&
-    (accessProfile === "1998" || accessProfile === "123456");
+  // Upseling permitido para productos de firmas en el perfil total (180890)
+  const isFirmasUpselingAllowed = accessProfile === "180890" && isFirmas;
 
   useEffect(() => {
     if (!isFirmasUpselingAllowed && tipoVenta === "Upseling") {
@@ -398,15 +390,10 @@ export function VentasModule({ companyMode, accessProfile }: VentasModuleProps =
     return prod.planes || [];
   };
 
-  const isFirmasProfile =
-    accessProfile === "1998" ||
-    accessProfile === "123456" ||
-    accessProfile === "070926" ||
-    mode === "firmas" ||
-    companyMode === "firmas";
+  const isFirmasProfile = mode === "firmas" || companyMode === "firmas";
 
-  // En el perfil de firmas (123456 y 1998) cuando se elija distribuidor,
-  // únicamente en esa selección no existe el límite de ingreso del valor en la vigencia de la firma,
+  // Cuando se elija distribuidor en productos de firmas,
+  // no existe el límite de ingreso del valor en la vigencia de la firma,
   // independiente del asesor seleccionado.
   const isDistribuidorSinLimite = (isFirmasProfile || isFirmas) && tipoVenta === "Distribuidor";
 

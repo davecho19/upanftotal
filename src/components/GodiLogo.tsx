@@ -229,24 +229,28 @@ export function DynamicBrandLogo({
   lightMode = false,
 }: {
   activeTab?: string;
-  accessProfile?: "180890" | "1998" | "070926" | "0000" | "170622" | "123456" | null;
+  accessProfile?: "180890" | "170622" | null;
   size?: "sm" | "md" | "lg" | "xl" | "2xl";
   className?: string;
   lightMode?: boolean;
 }) {
-  if (accessProfile === "180890" || accessProfile === "170622") {
+  if (accessProfile === "170622") {
     return <UpContaLogo size={size} className={className} lightMode={lightMode} />;
   }
-  if (accessProfile === "1998" || accessProfile === "070926" || accessProfile === "123456") {
+  if (activeTab === "firmas" || activeTab === "reporte_firmas") {
     return <AnfLogo size={size} className={className} lightMode={lightMode} />;
   }
-  if (activeTab === "firmas") {
-    return <AnfLogo size={size} className={className} lightMode={lightMode} />;
-  }
-  if (activeTab === "simulador" || activeTab === "ventas" || activeTab === "contador" || activeTab === "cuentas" || activeTab === "rally") {
+  if (
+    activeTab === "simulador" ||
+    activeTab === "ventas" ||
+    activeTab === "contador" ||
+    activeTab === "cuentas" ||
+    activeTab === "rally" ||
+    activeTab === "dashboard" ||
+    activeTab === "dashboard_anios"
+  ) {
     return <CoBrandLogo size={size} className={className} lightMode={lightMode} />;
   }
-  // "plan" and "explorador"
   return <UpContaLogo size={size} className={className} lightMode={lightMode} />;
 }
 
